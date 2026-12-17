@@ -62,7 +62,7 @@ Use [server/.env.example](server/.env.example) for backend settings and [client/
 | `MONGODB_URI`, `SESSION_SECRET` | Standalone MongoDB and Atlas support the single-document updates and bulk upserts. Set a random secret of at least 32 bytes for production cookies. Development generates a temporary secret if omitted. |
 | `MONGODB_ATLAS_SRV_ONLY` | Default false. Set true for Atlas when TXT lookups time out but SRV discovery works. Uses dynamic Atlas seeds, TLS and the admin authentication database. Standalone connections are unaffected. |
 | `GOOGLE_MAPS_API_KEY`, `WEATHER_CACHE_TTL_MINUTES` | Enable Geocoding and Weather and optionally Air Quality and Pollen. Restrict the key to enabled services. Cache for 30–60 minutes, default 45. |
-| `GEMINI_API_KEY`, `GEMINI_API_KEY_2`, `GEMINI_MODEL`, `GEMINI_KEY_COOLDOWN_SECONDS` | Native Gemini with an optional backup key, a configurable model and a default 60-second cooldown per slot. |
+| `GEMINI_API_KEY`, `GEMINI_API_KEY_2`, `GEMINI_MODEL`, `GEMINI_FALLBACK_MODELS`, `GEMINI_KEY_COOLDOWN_SECONDS` | Native Gemini with an optional backup key, ordered model IDs and a default 60-second cooldown per model and key pair. |
 | `GEMINI_RPM`, `GEMINI_TPM`, `GEMINI_RPD` | Operator ceilings for requests per minute, input tokens per minute and requests per day. Example values are local budgets. Check [active limits](https://ai.google.dev/gemini-api/docs/rate-limits) before enabling live calls. |
 | `GEMINI_CHAT_MAX_OUTPUT_TOKENS` | Maximum 400 chat tokens with six preceding messages. Weather alerts use at most 250 tokens. |
 | `MAX_AUDIO_BYTES`, `MAX_IMAGE_BYTES` | Up to 512 KiB for 15 seconds of audio and 1 MiB per photo. The browser scales photos to at most 1024 px wide. |
@@ -107,7 +107,8 @@ Connect the repository to a [Node web service](https://render.com/docs/web-servi
 
 - Set `NODE_ENV=production`, `MONGODB_URI` and a random `SESSION_SECRET` of at least 32 bytes.
 - Set `CLIENT_URL` to the exact Vercel origin. To also permit local development use `http://localhost:5173,https://your-app.vercel.app`. Exclude wildcards and paths.
-- Configure `GOOGLE_MAPS_API_KEY`, `GEMINI_API_KEY`, optional `GEMINI_API_KEY_2` and the current free-tier `GEMINI_MODEL`.
+- Configure `GOOGLE_MAPS_API_KEY`, `GEMINI_API_KEY` and optional `GEMINI_API_KEY_2`. For predictive weather search, enable [Places API (New)](https://developers.google.com/maps/documentation/places/web-service/place-autocomplete) and allow it in the server key's API restrictions. Without access, suggestions use the bundled Pakistan list. Search and GPS still use Geocoding.
+- The tested defaults are `GEMINI_MODEL=gemini-3.5-flash-lite` and `GEMINI_FALLBACK_MODELS=gemini-3.1-flash-lite,gemini-3-flash-preview`. Existing Render overrides take precedence. Confirm model availability and billing for your project before changing the order. Run `node server/verification/geminiModels.js` from the repository root for a live check. It consumes one generation attempt per candidate per distinct configured key, outside the app budget. It prints only slots, model IDs and outcomes.
 - Review quota, cooldown, weather cache and upload ceilings in [server/.env.example](server/.env.example). Keep `SCRAPER_ENABLED=true`, `SCRAPER_CRON=0 6 * * *`, `SCRAPER_TIMEZONE=Asia/Karachi` and `SCHEMES_CRON=0 7 * * *` for daily updates. A sleeping instance misses scheduled work.
 - Confirm the HTTPS health URL returns 200 and `database` is `connected`. Avoid logging chat session URLs.
 

@@ -62,7 +62,7 @@ sequenceDiagram
 2. Use [Geocoding](https://developers.google.com/maps/documentation/geocoding/requests-geocoding) only on a miss. Preserve the requested GPS cell during reverse geocoding. New aliases can reuse an existing cell without changing expiry.
 3. Coalesce concurrent work by alias and coordinate key in the single Express process.
 4. Use `Promise.allSettled` for metric current conditions and the two optional environmental services. Missing optional summaries remain null.
-5. Make one Gemini request and cache the validated alerts or a labelled fallback with the same deadline as the measurements. See the [response contract](API_CONTRACT.md#weather).
+5. Reserve one logical generation, try the ordered Gemini models and cache the validated alerts or a labelled fallback with the same deadline as the measurements. See the [response contract](API_CONTRACT.md#weather).
 6. Render the observed time, units and [Google Maps attribution](https://developers.google.com/maps/documentation/weather/policies) beside conditions. Mark advice as AI-generated. Never imply an official alert or predict future hazards from a current observation alone.
 
 The MVP uses current conditions only. Optional daily summaries (`forecast/days:lookup`) and official alerts (`publicAlerts:lookup`) would need separate availability, caching, attribution and response fields.
@@ -103,7 +103,7 @@ flowchart LR
     R --> S["Optional browser speech synthesis"]
 ```
 
-- **Text** uses JSON. **Voice** uses WebM, Ogg or MP4 and stops automatically. **Photo** uses a resized JPEG and an optional caption. Three routes share one Gemini helper and budget with per-key cooldowns.
+- **Text** uses JSON. **Voice** uses WebM, Ogg or MP4 and stops automatically. **Photo** uses a resized JPEG and an optional caption. Three routes share one Gemini helper and budget with cooldowns per model and key pair.
 - The server rejects invalid files before a model request. It converts validated media to inline base64 in memory. Audio needs no transcription service. The user can type if recording or playback is unavailable.
 - A random session ID scopes the transcript. Store complete turns, labels and metadata. Discard media bytes after each request. Only the active browser page retains local playback.
 - Return English, Urdu or Roman Urdu according to the language of the question. Render Urdu right-to-left. Playback is opt-in through `window.speechSynthesis` where a suitable voice exists.

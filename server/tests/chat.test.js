@@ -75,7 +75,48 @@ test('all keys exhausted returns a safe 429 and retry hint without calling a coo
     assert.equal(response.headers.get('Retry-After'), String(error.retryAfterSeconds))
     assert.doesNotMatch(JSON.stringify(error), /diagnostic|keySlot/)
   }
-  assert.equal(count, 2)
+  assert.equal(count, 2 * (1 + config.weather.fallbackModels.length))
+})
+
+test('ordered model pairs recover from missing models and quota with one budget reservation', async () => {
+  const weather = validateEnv({
+    GEMINI_MODEL: 'gemini-first', GEMINI_FALLBACK_MODELS: 'gemini-next, gemini-first,gemini-next,gemini-final',
+    GEMINI_API_KEY: randomUUID(), GEMINI_API_KEY_2: randomUUID(),
+  }).weather
+  assert.deepEqual(weather.fallbackModels, ['gemini-next', 'gemini-final'])
+  let reservations = 0
+  const attempts = []
+  const errors = [404, 400, 429, 503, 504]
+  const ai = createGeminiClient(weather, {
+    reserve: async () => ++reservations,
+    create: (_, slot) => ({ models: { generateContent({ model, config }) {
+      attempts.push([model, slot, config.maxOutputTokens])
+      if (errors.length) throw Object.assign(Error('unsupported'), { status: errors.shift() })
+      return { text: 'ok' }
+    } } }),
+  })
+  const run = () => ai.generateContentWithFallback({ config: { maxOutputTokens: 250 } }, 40)
+  assert.equal((await run()).keySlot, 'fallback')
+  assert.equal(reservations, 1)
+  assert.deepEqual(attempts, ['gemini-first', 'gemini-next', 'gemini-final'].flatMap(model =>
+    ['primary', 'fallback'].map(slot => [model, slot, 250])))
+  assert.equal((await run()).model, 'gemini-final')
+  assert.equal(attempts.length, 7)
+})
+
+test('one key can switch models independently and the preview uses the beta endpoint', async () => {
+  const calls = []
+  const ai = createGeminiClient({ ...config.weather, geminiKey: randomUUID() }, {
+    reserve: async () => true,
+    create: () => ({ models: { generateContent({ model, config }) {
+      calls.push([model, config.httpOptions.apiVersion])
+      if (calls.length < 3) throw Error('RESOURCE_EXHAUSTED')
+      return { text: 'ok' }
+    } } }),
+  })
+  assert.equal((await ai.generateContentWithFallback({}, 1)).keySlot, 'primary')
+  assert.deepEqual(calls, [['gemini-3.5-flash-lite', undefined], ['gemini-3.1-flash-lite', undefined],
+    ['gemini-3-flash-preview', 'v1beta']])
 })
 
 test('text uses the latest six messages, weather and 400-token cap', async t => {

@@ -4,7 +4,7 @@ import { once } from 'node:events'
 import { createApp } from '../app.js'
 import { validateEnv } from '../config/env.js'
 import WeatherCache from '../models/WeatherCache.js'
-import { createWeatherService } from '../services/weatherService.js'
+import { createWeatherService, createSuggestionService } from '../services/weatherService.js'
 import { googleEnvironment } from '../services/googleEnvironment.js'
 import { createAlertService } from '../services/geminiAlertService.js'
 
@@ -151,15 +151,62 @@ test('weather route enforces session limits and returns retry headers', async t 
 })
 
 test('a Gemini 429, broken JSON or invalid alert yields a cached notice with weather intact', async () => {
-  for (const generate of [
-    () => { throw Object.assign(new Error('RESOURCE_EXHAUSTED'), { status: 429 }) },
-    () => ({ text: 'broken' }), () => ({ text: '[{},{}]' }),
+  for (const [generate, attempts] of [
+    [() => { throw Object.assign(new Error('RESOURCE_EXHAUSTED'), { status: 429 }) }, 3],
+    [() => ({ text: 'broken' }), 1], [() => ({ text: '[{},{}]' }), 1],
   ]) {
     const s = setup({ generate })
     const result = await s.lookup(point)
     assert.equal(result.alertSource, 'fallback')
     assert.equal(result.weather.temp, 23)
     assert.equal((await s.lookup(point)).cached, true)
-    assert.equal(s.calls.filter(call => call === 'gemini').length, 1)
+    assert.equal(s.calls.filter(call => call === 'gemini').length, attempts)
   }
+})
+
+test('Places asks for Pakistani regions, trims and deduplicates suggestions', async () => {
+  let sent
+  const suggest = createSuggestionService({ mapsKey: 'fixture' }, async (url, options) => {
+    sent = { url, method: options.method, ...JSON.parse(options.body) }
+    const row = { placePrediction: { placeId: 'place-1', text: { text: ' Multan,  Punjab, Pakistan ' } } }
+    return Response.json({ suggestions: [{}, row, row] })
+  })
+  assert.deepEqual(await suggest({ q: ' Mul ' }), {
+    source: 'google', suggestions: [{ description: 'Multan, Punjab, Pakistan', placeId: 'place-1' }],
+  })
+  assert.equal(sent.url, 'https://places.googleapis.com/v1/places:autocomplete')
+  assert.equal(sent.method, 'POST')
+  assert.deepEqual(sent.includedRegionCodes, ['pk'])
+  assert.equal(sent.input, 'Mul')
+})
+
+test('denied, empty or offline Places uses local names and backs off after denial', async () => {
+  for (const status of [403, 200, 0]) {
+    let calls = 0
+    const suggest = createSuggestionService({ mapsKey: 'fixture' }, async () => {
+      calls++
+      if (!status) throw Error('offline')
+      return Response.json({ suggestions: [] }, { status })
+    })
+    const response = await suggest({ q: 'mUL' })
+    assert.equal(response.source, 'local')
+    assert.equal(response.suggestions[0].description, 'Multan, Punjab, Pakistan')
+    assert.match((await suggest({ q: 'DG Khan' })).suggestions[0].description, /Dera Ghazi Khan/)
+    assert.equal(calls, status === 403 ? 1 : 2)
+  }
+})
+
+test('suggestions reject malformed queries and have an independent IP limit', async t => {
+  const server = createApp(validateEnv({ NODE_ENV: 'test' }), undefined, async () => ({ cached: true })).listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => server.close())
+  const weather = 'http://127.0.0.1:' + server.address().port + '/api/weather'
+  const base = weather + '/suggest?'
+  const invalid = ['', 'q=M', 'q=Mu&q=La', 'q=La&other=x', 'lat=1&lng=2', 'q=' + 'x'.repeat(121)]
+  for (const query of invalid) assert.equal((await fetch(base + query)).status, 400)
+  for (let i = invalid.length; i < 60; i++) assert.equal((await fetch(base + 'q=Mul')).status, 200)
+  const res = await fetch(base + 'q=Mul')
+  assert.equal(res.status, 429)
+  assert.ok(Number(res.headers.get('Retry-After')) > 0)
+  assert.equal((await fetch(weather + '?q=Multan')).status, 200)
 })

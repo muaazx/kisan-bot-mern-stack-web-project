@@ -62,7 +62,8 @@ export function createAlertService(config, { client, reserve } = {}) {
       }, estimate)
       return { alertSource: 'gemini', alerts: parseAlerts(result.text) }
     } catch (error) {
-      if (error instanceof GeminiError) return notice('AI alert limit reached')
+      if (error instanceof GeminiError && error.reason === 'budget') return notice('AgriSol AI usage limit reached')
+      if (error instanceof GeminiError && error.reason === 'quota') return notice('AI alert limit reached')
       return notice('AI alerts temporarily unavailable')
     }
   }

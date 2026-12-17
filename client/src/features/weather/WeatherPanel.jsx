@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { CloudSun, Search, LocateFixed, MapPin, LoaderCircle } from 'lucide-react'
 import './weather.css'
-import { currentPosition, fetchWeather } from './weather.js'
+import { currentPosition, fetchSuggestions, fetchWeather } from './weather.js'
 
 const display = (value, unit) => value == null ? '—' : Number(value.toFixed(1)) + unit
 
@@ -75,15 +75,107 @@ export function WeatherResult({ data }) {
   )
 }
 
-export default function WeatherPanel({ onWeather }) {
+function LocationForm({ disabled, onSearch }) {
   const [query, setQuery] = useState('')
+  const [editing, setEditing] = useState(false)
+  const [results, setResults] = useState(null)
+  const [active, setActive] = useState(-1)
+  const form = useRef(null)
+  const options = results?.suggestions ?? []
+  const open = editing && options.length > 0
+
+  function close() {
+    setEditing(false)
+    setResults(null)
+    setActive(-1)
+  }
+
+  useEffect(() => {
+    if (!editing) return
+    const outside = event => { if (!form.current?.contains(event.target)) close() }
+    document.addEventListener('pointerdown', outside)
+    return () => document.removeEventListener('pointerdown', outside)
+  }, [editing])
+
+  useEffect(() => {
+    if (!editing || query.trim().length < 2) return
+    const controller = new AbortController()
+    const timer = setTimeout(async () => {
+      try {
+        const data = await fetchSuggestions(query.trim(), controller.signal)
+        if (!controller.signal.aborted) setResults(data)
+      } catch {
+        // Manual search and GPS stay available during a suggestions outage.
+      }
+    }, 250)
+    return () => { clearTimeout(timer); controller.abort() }
+  }, [query, editing])
+
+  function choose(description) {
+    close()
+    setQuery(description)
+    onSearch(false, description)
+  }
+
+  function navigate(event) {
+    if (event.nativeEvent.isComposing) return
+    if (event.key === 'Escape' && editing) {
+      event.preventDefault()
+      close()
+    } else if (open && ['ArrowDown', 'ArrowUp'].includes(event.key)) {
+      event.preventDefault()
+      const count = options.length
+      const next = event.key === 'ArrowDown' ? (active + 1) % count : active <= 0 ? count - 1 : active - 1
+      setActive(next)
+      document.getElementById('place-' + next)?.scrollIntoView?.({ block: 'nearest' })
+    } else if (open && event.key === 'Enter' && active >= 0) {
+      event.preventDefault()
+      choose(options[active].description)
+    }
+  }
+
+  return (
+    <form role="search" ref={form} className="location-form surface"
+      onSubmit={event => { event.preventDefault(); choose(query.trim()) }}>
+      <Search size={20} />
+      <input type="search" role="combobox" autoComplete="off" aria-label="City or village"
+        aria-autocomplete="list" aria-expanded={open} aria-controls={open ? 'places' : undefined}
+        aria-activedescendant={open && active >= 0 ? 'place-' + active : undefined}
+        placeholder="Search city or village" value={query} maxLength={120} disabled={disabled}
+        onKeyDown={navigate} onBlur={close} onChange={event => {
+          setQuery(event.target.value)
+          setResults(null)
+          setActive(-1)
+          setEditing(true)
+        }} />
+      <button disabled={disabled} type="button" className="round" title="Use My Location"
+        aria-label="Use My Location" onClick={async () => {
+          close()
+          if (await onSearch(true)) setQuery('')
+        }}><LocateFixed size={20} /></button>
+      <button className="btn primary" disabled={disabled} type="submit">Search</button>
+      {open && <div className="location-options surface">
+        <ul role="listbox" id="places" aria-label="Suggested locations">
+          {options.map(({ placeId, description }, index) =>
+            <li key={placeId || description} role="option" aria-selected={active === index} id={'place-' + index}
+              onMouseDown={event => event.preventDefault()} onClick={() => choose(description)}>
+              <MapPin size={17} />{description}
+            </li>)}
+        </ul>
+        {results.source === 'google' && <small>Google Maps</small>}
+      </div>}
+    </form>
+  )
+}
+
+export default function WeatherPanel({ onWeather }) {
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
   const [progress, setProgress] = useState('')
   const request = useRef(null)
   useEffect(() => () => request.current?.abort(), [])
 
-  async function search(gps) {
+  async function search(gps, query) {
     if (progress) return
     setError('')
     if (!gps && query.trim().length < 2) {
@@ -100,7 +192,7 @@ export default function WeatherPanel({ onWeather }) {
       const data = await fetchWeather(params, controller.signal)
       setResult(data)
       onWeather?.(data)
-      if (gps) setQuery('')
+      return true
     } catch (err) {
       if (!controller.signal.aborted) setError(err.message)
     } finally {
@@ -111,14 +203,7 @@ export default function WeatherPanel({ onWeather }) {
   return (
     <div className="weather-panel">
       <h1 className="sr-only">Weather &amp; Alerts</h1>
-      <form role="search" className="location-form surface" onSubmit={event => { event.preventDefault(); search(false) }}>
-        <Search size={20} />
-        <input type="search" aria-label="City or village" placeholder="Search city or village"
-          value={query} maxLength={120} disabled={!!progress} onChange={event => setQuery(event.target.value)} />
-        <button disabled={!!progress} type="button" className="round" title="Use My Location"
-          aria-label="Use My Location" onClick={() => search(true)}><LocateFixed size={20} /></button>
-        <button className="btn primary" disabled={!!progress} type="submit">Search</button>
-      </form>
+      <LocationForm disabled={!!progress} onSearch={search} />
       {error && <p className="weather-error" role="alert">{error}</p>}
       {progress ? <div className="empty surface" role="status"><LoaderCircle className="rotating" />{progress}</div>
         : result ? <WeatherResult data={result} />

@@ -1,5 +1,12 @@
 import { apiFetch } from '../../lib/farmApi.js'
 
+export async function fetchSuggestions(q, signal) {
+  const response = await apiFetch('/weather/suggest?' + new URLSearchParams({ q }), {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(4500)]),
+  })
+  if (response.ok) return response.json()
+}
+
 export function currentPosition(geo = navigator.geolocation) {
   return new Promise((resolve, reject) => {
     if (!geo) return reject(new Error('Location is unavailable in this browser. Search by name instead.'))

@@ -32,6 +32,12 @@ export function validateEnv(env) {
   const atlasSrvOnly = env.MONGODB_ATLAS_SRV_ONLY ?? 'false'
   if (!['true', 'false'].includes(atlasSrvOnly)) throw new Error('Invalid MONGODB_ATLAS_SRV_ONLY')
   const ttl = Number(env.WEATHER_CACHE_TTL_MINUTES ?? 45)
+  const model = env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite'
+  const chain = env.GEMINI_FALLBACK_MODELS?.trim() || 'gemini-3.1-flash-lite,gemini-3-flash-preview'
+  const fallbackModels = [...new Set(chain.split(',').map(id => id.trim()).filter(id => id && id !== model))]
+  if (![model, ...fallbackModels].every(id => /^[a-z0-9][a-z0-9.-]{0,99}$/.test(id))) {
+    throw new Error('Use bare model IDs for GEMINI_MODEL and GEMINI_FALLBACK_MODELS')
+  }
   if (!Number.isInteger(ttl) || ttl < 30 || ttl > 60) {
     throw new Error('WEATHER_CACHE_TTL_MINUTES must be between 30 and 60')
   }
@@ -68,7 +74,7 @@ export function validateEnv(env) {
       geminiKey: env.GEMINI_API_KEY?.trim(),
       fallbackKey: env.GEMINI_API_KEY_2?.trim(),
       cooldownSeconds: budget('GEMINI_KEY_COOLDOWN_SECONDS', 60),
-      model: env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite',
+      model, fallbackModels,
       rpm: budget('GEMINI_RPM', 4),
       tpm: budget('GEMINI_TPM', 12000),
       rpd: budget('GEMINI_RPD', 20),

@@ -8,6 +8,7 @@ The local API starts at `http://localhost:5000/api`. Responses except preflight 
 | --- | --- | --- | --- |
 | GET | `/api/health` | API uptime and MongoDB readiness | 200 or 503 |
 | GET | `/api/weather` | Text or GPS search with environmental data and farm alerts | 200 |
+| GET | `/api/weather/suggest` | Predict Pakistani locations while typing | 200 |
 | GET | `/api/rates` | Read saved market rates | 200 |
 | POST | `/api/rates/refresh` | Refresh all enabled Punjab market pages | 200 |
 | GET / DELETE | `/api/chat/:sessionId` | Read or clear the conversation | 200 |
@@ -29,6 +30,7 @@ Use `express-rate-limit` with independent fixed windows, draft-7 standard header
 | --- | --- | --- | --- |
 | GET health | 60 / 60 s | — | No external calls |
 | GET weather | 20 / 60 s | 10 / 60 s | Project budget on alert generation only |
+| GET weather/suggest | 60 / 60 s | — | Independent of weather searches, no Gemini calls |
 | GET rates | — | — | MongoDB reads only |
 | POST rates/refresh | 2 / 300 s | — | One active job per process |
 | GET schemes and chat, DELETE chat | — | — | MongoDB only |
@@ -56,6 +58,12 @@ Send `Retry-After` on every 429. A degraded 200 weather response has `alertSourc
 A database outage returns 503 with the same fields, `status` set to `degraded` and `database` set to `disconnected`, `connecting` or `disconnecting`. This readiness response is the exception to the common error schema.
 
 ## Weather
+
+**GET `/api/weather/suggest?q=Mul`** accepts one location fragment of 2–120 characters. Invalid queries return 400. A throttled request returns 429 with `Retry-After`. Suggestions use Google Places restricted to Pakistan, then local matching if unavailable or empty. Up to five results are returned. Google predictions include a string `placeId`. Local matches have a null ID. No matches gives an empty list. The client submits the selected description as `q` to the existing weather endpoint for geocoding.
+
+```json
+{"source":"local","suggestions":[{"description":"Multan, Punjab, Pakistan","placeId":null},{"description":"Multan Saddar, Punjab, Pakistan","placeId":null}]}
+```
 
 **GET `/api/weather?q=Islamabad`** accepts a place name (2–120 characters) or a pair of decimal coordinates as in `/api/weather?lat=33.68&lng=73.05`. Reject mixed, repeated, unknown or out-of-range parameters. Send cookies for the session limit. Successful responses follow this example.
 

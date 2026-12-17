@@ -59,7 +59,9 @@ Send one compact prompt with the available summaries, excluding identifiers, coo
 
 [Gemini client](../server/services/geminiClient.js) uses the native Developer API. `GEMINI_MODEL` defaults to `gemini-3.5-flash-lite`. Primary and optional fallback credentials share one local quota guard across weather and chat. The guard reserves one logical request in MongoDB, checking rolling RPM and estimated input TPM and Pacific-calendar RPD. A local refusal stops both slots. Estimates use UTF-8 length and a margin for media or text. They are not provider token measurements.
 
-Use one SDK attempt per slot. A 401, 403, 429, 503, invalid key, quota, resource exhaustion or rate-limit signal cools that slot for `GEMINI_KEY_COOLDOWN_SECONDS` (default 60). Try the other available slot once. Prefer primary after cooldown. The slot label is internal. Exhaustion gives chat a typed 429 and retry hint. Weather retains the existing notice response.
+The ordered default for `GEMINI_FALLBACK_MODELS` is `gemini-3.1-flash-lite,gemini-3-flash-preview`. Each model tries the primary and then the backup credential. Skip duplicate models and keys. Use the SDK default version for the two stable models. The preview uses `v1beta` with minimal thinking, verified with structured weather alerts. Each pair gets one SDK attempt within a 22-second total generation window.
+
+On 400, 403, 404, quota, server outages or timeout, cool that pair for `GEMINI_KEY_COOLDOWN_SECONDS` (default 60) and continue. A 401 or invalid key cools all models on that credential. Never log provider exceptions. Chat exhaustion returns a typed 429 and retry hint. Weather distinguishes local limits, provider quota and availability in its cached notices. A fresh key cannot reset local budgets or change an existing weather cache entry.
 
 Weather uses a JSON schema and 250 output tokens. Chat uses plain text and `GEMINI_CHAT_MAX_OUTPUT_TOKENS` up to 400. The system instruction requests concise English, Urdu or Roman Urdu according to the question and a pesticide dosage reminder on crop photos.
 

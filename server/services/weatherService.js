@@ -2,9 +2,46 @@ import { createHash } from 'node:crypto'
 import WeatherCache from '../models/WeatherCache.js'
 import { googleEnvironment, WeatherError } from './googleEnvironment.js'
 import { createAlertService } from './geminiAlertService.js'
+import { localPlaces } from '../config/pakistanPlaces.js'
 
 const normalize = value => value.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLowerCase()
 const alias = value => createHash('sha256').update(normalize(value)).digest('hex')
+
+export function createSuggestionService({ mapsKey }, request = fetch) {
+  let retryAt = 0
+  return async query => {
+    const { q } = parseLocation(query)
+    if (!q) throw new WeatherError(400, 'INVALID_REQUEST', 'Enter a city or village.')
+    if (mapsKey && Date.now() >= retryAt) {
+      try {
+        const response = await request('https://places.googleapis.com/v1/places:autocomplete', {
+          method: 'POST', redirect: 'error', signal: AbortSignal.timeout(1800),
+          headers: {
+            'Content-Type': 'application/json', 'X-Goog-Api-Key': mapsKey,
+            'X-Goog-FieldMask': 'suggestions.placePrediction.placeId,suggestions.placePrediction.text.text',
+          },
+          body: JSON.stringify({ input: q, includedRegionCodes: ['pk'], includedPrimaryTypes: ['(regions)'], languageCode: 'en' }),
+        })
+        if ([401, 403, 429].includes(response.status)) retryAt = Date.now() + 60000
+        if (response.ok) {
+          const data = await response.json()
+          if (data.error?.status === 'PERMISSION_DENIED') retryAt = Date.now() + 60000
+          const unique = new Map()
+          for (const { placePrediction: place } of data.suggestions ?? []) {
+            const description = place?.text?.text?.trim().replace(/\s+/gu, ' ')
+            if (description && description.length <= 120 && typeof place.placeId === 'string' && place.placeId) {
+              unique.set(place.placeId, { description, placeId: place.placeId })
+            }
+          }
+          if (unique.size) return { source: 'google', suggestions: [...unique.values()].slice(0, 5) }
+        }
+      } catch {
+        // Network, timeout and malformed predictions must not block normal search.
+      }
+    }
+    return { source: 'local', suggestions: localPlaces(normalize(q)) }
+  }
+}
 
 function cell(lat, lng) {
   const rounded = [lat, lng].map(n => Number(n.toFixed(2)))
