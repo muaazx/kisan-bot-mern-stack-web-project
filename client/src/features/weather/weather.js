@@ -1,7 +1,7 @@
 import { apiFetch } from '../../lib/farmApi.js'
 
-export async function fetchSuggestions(q, signal) {
-  const response = await apiFetch('/weather/suggest?' + new URLSearchParams({ q }), {
+export async function fetchSuggestions(q, signal, lang = 'en') {
+  const response = await apiFetch('/weather/suggest?' + new URLSearchParams(lang === 'ur' ? { q, lang } : { q }), {
     signal: AbortSignal.any([signal, AbortSignal.timeout(4500)]),
   })
   if (response.ok) return response.json()
@@ -36,7 +36,8 @@ export async function fetchWeather(params, signal) {
   if (!response.ok) {
     const wait = Number(response.headers.get('Retry-After'))
     const retry = wait > 0 ? ' Retry in ' + wait + ' seconds.' : ''
-    throw new Error((result?.error?.message || 'Weather is unavailable.') + retry)
+    const message = result?.error?.message || 'Weather is unavailable.'
+    throw Object.assign(new Error(message + retry), { description: message, retrySeconds: wait })
   }
   return result
 }

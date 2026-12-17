@@ -1,3 +1,6 @@
+import PageHeading from '../../components/PageHeading.jsx'
+import { useLanguage } from '../../i18n/LanguageContext.jsx'
+import { translatedNotice } from '../../i18n/translations.js'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, AudioLines, Camera, Mic, Play, Pause, Sparkles, Square, X } from 'lucide-react'
 import ListenButton from '../../components/ListenButton.jsx'
@@ -15,15 +18,16 @@ function getSessionId() {
   return created
 }
 
-function weatherLine(data) {
+function weatherLine(data, t) {
   if (!data) return ''
   const { temp, windSpeed } = data.weather
-  return [data.locationName, temp != null && temp + '°C', windSpeed != null && 'Wind ' + windSpeed + ' km/h']
+  return [t(data.locationName), temp != null && temp + '°C', windSpeed != null && t('Wind') + ' ' + windSpeed + ' km/h']
     .filter(Boolean).join(', ').slice(0, 240)
 }
 
-function sendOptions(sessionId, text, weatherContext, media) {
-  const fields = { sessionId }
+function sendOptions(sessionId, text, weatherContext, media, lang, schemeTitle) {
+  const fields = { sessionId, lang }
+  if (!media && schemeTitle) fields.schemeTitle = schemeTitle
   if (weatherContext) fields.weatherContext = weatherContext
   if (!media) return {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...fields, message: text }),
@@ -41,6 +45,7 @@ function sendOptions(sessionId, text, weatherContext, media) {
 }
 
 function Attachment({ media }) {
+  const { t } = useLanguage()
   const [url, setUrl] = useState('')
   useEffect(() => {
     const src = URL.createObjectURL(media.blob)
@@ -48,11 +53,12 @@ function Attachment({ media }) {
     return () => URL.revokeObjectURL(src)
   }, [media])
   if (!url) return null
-  return media.type === 'voice' ? <audio controls src={url} aria-label="Voice note preview" />
-    : <img src={url} alt="Crop photo" />
+  return media.type === 'voice' ? <audio controls src={url} aria-label={t("Voice note preview")} />
+    : <img src={url} alt={t("Crop photo")} />
 }
 
 function VoiceBubble({ media, seconds }) {
+  const { t } = useLanguage()
   const audio = useRef(null)
   const [playing, setPlaying] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -73,17 +79,18 @@ function VoiceBubble({ media, seconds }) {
   return <div className="voice-bubble">
     {media && <>
       <audio ref={audio} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />
-      <button type="button" className="round" aria-label={playing ? 'Pause voice note' : 'Play voice note'} onClick={toggle}>
+      <button type="button" className="round" aria-label={t(playing ? 'Pause voice note' : 'Play voice note')} onClick={toggle}>
         {playing ? <Pause size={18} /> : <Play size={18} />}
       </button>
     </>}
     <AudioLines size={24} />
-    {failed ? 'Playback unavailable' : !media && 'Voice note'}
-    <span>{clock(Math.ceil(seconds))} / 0:15</span>
+    {failed ? t('Playback unavailable') : !media && t('Voice note')}
+    <span dir="ltr">{clock(Math.ceil(seconds))} / 0:15</span>
   </div>
 }
 
 export default function ChatPanel({ active = true, prefill, weather }) {
+  const { t, lang } = useLanguage()
   const [sessionId, setSessionId] = useState('')
   const [messages, setMessages] = useState([])
   const [text, setText] = useState('')
@@ -97,7 +104,10 @@ export default function ChatPanel({ active = true, prefill, weather }) {
   const draft = useRef(null)
   const log = useRef(null)
   const photo = useRef(null)
-  const context = weatherLine(weather)
+  const context = weatherLine(weather, t)
+  const schemePrompt = prefill?.schemeTitle
+    ? t('Who can apply for {title} and how?', { title: t(prefill.schemeTitle) }) : prefill?.text
+  const previousPrompt = useRef(null)
 
   useEffect(() => {
     const request = new AbortController()
@@ -118,12 +128,17 @@ export default function ChatPanel({ active = true, prefill, weather }) {
   }, [])
 
   useEffect(() => {
-    if (prefill) {
+    if (prefill && previousPrompt.current?.prefill !== prefill) {
       setMedia(null)
-      setText(prefill.text)
+      setText(schemePrompt)
       draft.current?.focus()
+    } else if (prefill) {
+      // Translate untouched scheme drafts only. Never overwrite the farmer's edits.
+      const previous = previousPrompt.current.text
+      setText(value => value === previous ? schemePrompt : value)
     }
-  }, [prefill])
+    previousPrompt.current = { prefill, text: schemePrompt }
+  }, [prefill, schemePrompt])
 
   useEffect(() => {
     if (active && log.current) log.current.scrollTop = log.current.scrollHeight
@@ -200,7 +215,8 @@ export default function ChatPanel({ active = true, prefill, weather }) {
         await farmApi('/chat/' + sessionId, { method: 'DELETE' })
         setMessages([])
       } else {
-        const options = sendOptions(sessionId, text.trim(), includeWeather && context, media)
+        const schemeTitle = text.trim() === schemePrompt ? prefill?.schemeTitle : undefined
+        const options = sendOptions(sessionId, text.trim(), includeWeather && context, media, lang, schemeTitle)
         const { data } = await farmApi('/chat/' + (media?.type || 'text'), options)
         setMessages(previous => [...previous, { ...data.user, media }, data.assistant])
       }
@@ -209,75 +225,91 @@ export default function ChatPanel({ active = true, prefill, weather }) {
         setMedia(null)
       }
     } catch (err) {
-      setError((err.status ? err.message : 'Could not reach KisanBot. Check your connection.')
-        + (err.cooldown ? ' Try again in ' + err.cooldown + 's.' : ''))
+      setError({ message: err.status ? err.message : 'Could not reach KisanBot. Check your connection.', cooldown: err.cooldown })
     } finally { setBusy('') }
   }
 
+  const panel = useRef(null)
+  useEffect(() => {
+    const viewport = window.visualViewport
+    if (!active || !viewport) return
+    const resize = () => {
+      panel.current.style.setProperty('--visible-height', viewport.height + 'px')
+      panel.current.dataset.compact = String(viewport.height <= 540)
+    }
+    resize()
+    viewport.addEventListener('resize', resize)
+    return () => viewport.removeEventListener('resize', resize)
+  }, [active])
+
   const disabled = !!busy || !sessionId
   return (
-    <div className="chat-panel">
-      <div className="chat-heading">
-        <h1>KisanBot</h1>
-        {context && <label className="chat-weather" title="Include this weather in the question">
-          <input type="checkbox" aria-label="Include local weather" checked={includeWeather}
-            onChange={e => setIncludeWeather(e.target.checked)} />
-          {context}
-        </label>}
-        <button className="clear" aria-label="Clear Chat" disabled={disabled || recording !== null || !messages.length}
-          onClick={() => submit(true)}>Clear</button>
-      </div>
-      <div role="log" aria-label="Conversation" className="chat-log" ref={log}>
+    <div className="chat-panel" ref={panel}>
+      {active && <PageHeading page="chat">
+        <div className="chat-heading">
+          {context && <label className="chat-weather" title={t("Include this weather in the question")}>
+            <input type="checkbox" aria-label={t("Include local weather")} checked={includeWeather}
+              onChange={e => setIncludeWeather(e.target.checked)} />
+            <bdi>{context}</bdi>
+          </label>}
+          <button className="clear" aria-label={t("Clear Chat")} disabled={disabled || recording !== null || !messages.length}
+            onClick={() => submit(true)}>{t('Clear Chat')}</button>
+        </div>
+      </PageHeading>}
+      <div role="log" aria-label={t("Conversation")} className="chat-log" ref={log}>
         {!messages.length && !busy && <div className="empty">
           <img src="/mark.svg" width="48" height="48" alt="" />
-          <h2>What’s happening on your farm?</h2>
-          <p>Ask in English, Urdu or Roman Urdu. Send a question, a 15-second voice note or a crop photo.</p>
+          <h2>{t("What’s happening on your farm?")}</h2>
+          <p>{t("Ask in English, Urdu or Roman Urdu. Send a question, a 15-second voice note or a crop photo.")}</p>
         </div>}
         {messages.map(message => message.mediaMeta?.durationSec
           ? <VoiceBubble key={message.sequence} seconds={message.mediaMeta.durationSec} media={active ? message.media : null} />
           : <div key={message.sequence} className={'bubble ' + message.role}>
-            <span className="sr-only">{message.role === 'user' ? 'You' : 'KisanBot'}</span>
+            <span className="sr-only">{t(message.role === 'user' ? 'You' : 'KisanBot')}</span>
             {message.media && active && <Attachment media={message.media} />}
-            <p dir="auto">{message.text}</p>
+            <p dir="auto">{message.inputType === 'image' && !message.mediaMeta?.caption && message.role === 'user' ? t(message.text) : message.text}</p>
             {message.role === 'assistant' && <ListenButton text={message.text} active={active} />}
           </div>)}
-        {busy && <p className="chat-busy" role="status"><Sparkles size={18} />{busy}</p>}
+        {busy && <p className="chat-busy" role="status"><Sparkles size={18} />{t(busy)}</p>}
       </div>
       <div className="chat-dock">
-        {error && <p role="alert" className="notice">{error}</p>}
-        {!media && recording === null && !text && <div className="starters" role="group" aria-label="Quick prompts">
+        {error && <p role="alert" className="notice">
+          {translatedNotice(t, error.message || error, 'Please try again later.')}
+          {error.cooldown > 0 && ' ' + t('Try again in {seconds}s.', { seconds: error.cooldown })}
+        </p>}
+        {!media && recording === null && !text && <div className="starters" role="group" aria-label={t("Quick prompts")}>
           {starters.map(prompt => <button key={prompt} disabled={disabled}
-            onClick={() => { setText(prompt); draft.current?.focus() }}>{prompt}</button>)}
+            onClick={() => { setText(t(prompt)); draft.current?.focus() }}>{t(prompt)}</button>)}
         </div>}
         {recording !== null ? <div className="composer recording">
-          <span className="record-time"><Mic size={18} />{clock(recording)} / 0:15</span>
-          <progress value={recording} max={MAX_AUDIO_SECONDS} aria-label="Recording time" />
-          <button className="round" aria-label="Stop recording" onClick={() => recorder.current?.()}><Square size={18} /></button>
-          <button className="round" aria-label="Cancel recording" onClick={cancelRecording}><X size={20} /></button>
+          <span dir="ltr" className="record-time"><Mic size={18} />{clock(recording)} / 0:15</span>
+          <progress value={recording} max={MAX_AUDIO_SECONDS} aria-label={t("Recording time")} />
+          <button className="round" aria-label={t("Stop recording")} onClick={() => recorder.current?.()}><Square size={18} /></button>
+          <button className="round" aria-label={t("Cancel recording")} onClick={cancelRecording}><X size={20} /></button>
         </div> : <form onSubmit={e => { e.preventDefault(); submit() }}>
           {media && <div className="preview">
             {active && <Attachment media={media} />}
-            <button className="round" aria-label="Cancel attachment" type="button" disabled={disabled} onClick={() => setMedia(null)}><X size={20} /></button>
+            <button className="round" aria-label={t("Cancel attachment")} type="button" disabled={disabled} onClick={() => setMedia(null)}><X size={20} /></button>
           </div>}
           <div className="composer">
             {!media && <>
-              <button className="round" type="button" title="Upload crop photo" aria-label="Upload crop photo" disabled={disabled} onClick={() => photo.current.click()}>
+              <button className="round" type="button" title={t("Upload crop photo")} aria-label={t("Upload crop photo")} disabled={disabled} onClick={() => photo.current.click()}>
                 <Camera size={22} />
               </button>
               <input hidden type="file" accept="image/*" ref={photo} onChange={choosePhoto} />
             </>}
-            {media?.type === 'voice' ? <span className="voice-preview">Voice note · {clock(Math.ceil(media.durationSec))}</span> :
+            {media?.type === 'voice' ? <span className="voice-preview">{t('Voice note')} · <bdi dir="ltr">{clock(Math.ceil(media.durationSec))}</bdi></span> :
               <textarea ref={draft} dir="auto" rows={1} maxLength={1000} value={text} disabled={!!busy}
-                placeholder={media ? 'Add a question about your photo' : 'Message KisanBot…'}
-                aria-label={media ? 'Photo caption' : 'Your question'} onChange={e => setText(e.target.value)}
+                placeholder={t(media ? 'Add a question about your photo' : 'Message KisanBot…')}
+                aria-label={t(media ? 'Photo caption' : 'Your question')} onChange={e => setText(e.target.value)}
                 onKeyDown={e => {
                   if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit() }
                 }} />}
-            {!media && <button className="round mic" type="button" title="Record up to 15 seconds" aria-label="Record voice note up to 15 seconds"
+            {!media && <button className="round mic" type="button" title={t("Record up to 15 seconds")} aria-label={t("Record voice note up to 15 seconds")}
               disabled={disabled || !!text.trim()} onClick={record}><Mic size={21} /></button>}
-            <button className="round send" aria-label="Send" title="Send" disabled={disabled || (!text.trim() && !media)}><ArrowUp size={22} /></button>
+            <button className="round send" aria-label={t("Send")} title={t("Send")} disabled={disabled || (!text.trim() && !media)}><ArrowUp size={22} /></button>
           </div>
-          {!!text && <small className="counter">{text.length} / 1000</small>}
+          {!!text && <small dir="ltr" className="counter">{text.length} / 1000</small>}
         </form>}
       </div>
     </div>

@@ -63,7 +63,9 @@ The ordered default for `GEMINI_FALLBACK_MODELS` is `gemini-3.1-flash-lite,gemin
 
 On 400, 403, 404, quota, server outages or timeout, cool that pair for `GEMINI_KEY_COOLDOWN_SECONDS` (default 60) and continue. A 401 or invalid key cools all models on that credential. Never log provider exceptions. Chat exhaustion returns a typed 429 and retry hint. Weather distinguishes local limits, provider quota and availability in its cached notices. A fresh key cannot reset local budgets or change an existing weather cache entry.
 
-Weather uses a JSON schema and 250 output tokens. Chat uses plain text and `GEMINI_CHAT_MAX_OUTPUT_TOKENS` up to 400. The system instruction requests concise English, Urdu or Roman Urdu according to the question and a pesticide dosage reminder on crop photos.
+Weather uses a JSON schema and 250 output tokens. Chat uses plain text and `GEMINI_CHAT_MAX_OUTPUT_TOKENS` up to 400. The optional language setting selects plain English or simple Pakistani Urdu. Older clients retain automatic language matching for chat. Photo guidance includes a pesticide dosage reminder.
+
+The client stores `agrisol_lang` in local storage. Language changes preserve drafts and chat history. Weather keeps the original English cache keys and prefixes Urdu keys and aliases with `ur-PK:`. A second language can reuse fresh measurements and their original observation deadline, generating only the missing language's advice. Both languages share the same Gemini budget.
 
 ## 5. Media validation before Gemini
 

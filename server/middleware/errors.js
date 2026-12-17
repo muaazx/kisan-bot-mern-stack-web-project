@@ -1,4 +1,6 @@
 export function sendError(res, status, code, message, retryAfterSeconds = null) {
+  // Log only the public application code, never the exception or its message.
+  res.locals.errorCode = code
   res.status(status).json({
     error: { code, message, requestId: res.get('X-Request-Id'), retryAfterSeconds, details: null },
   })
@@ -19,6 +21,5 @@ export function handleError(error, req, res, next) {
   if (error.status === 415) {
     return sendError(res, 415, 'UNSUPPORTED_MEDIA', 'Unsupported encoding.')
   }
-  console.error('Request failed', res.get('X-Request-Id'))
   sendError(res, 500, 'INTERNAL_ERROR', 'Something went wrong. Please try again.')
 }

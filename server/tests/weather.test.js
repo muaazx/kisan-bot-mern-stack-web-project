@@ -65,6 +65,58 @@ function setup({ status = 'OK', air = true, pollen = true, invalid = false, gene
   return { lookup, calls, get row() { return row } }
 }
 
+test('weather caches language-specific advice while reusing fresh observations and the original expiry', async () => {
+  const rows = new Map()
+  const cache = {
+    init: async () => {},
+    findOne: filter => ({ lean: async () => rows.get(filter.key)
+      ?? [...rows.values()].find(row => row.aliases.includes(filter.aliases)) }),
+    findOneAndUpdate: ({ key }, { $set }) => ({ lean: async () => {
+      rows.set(key, $set)
+      return $set
+    } }),
+  }
+  let observations = 0
+  const google = {
+    geocode: async () => ({ lat: 33.68, lng: 73.05, locationName: 'Islamabad' }),
+    environment: async () => { observations++; return { weather: { temp: 26 }, airQuality: null, pollen: null } },
+  }
+  const instructions = []
+  const client = { models: { generateContent: async ({ config }) => {
+    instructions.push(config.systemInstruction)
+    const alerts = config.systemInstruction.includes('Pakistani Urdu')
+      ? advice.map(item => ({ ...item, title: 'تیز ہوا', action: 'سپرے روک دیں۔' })) : advice
+    return { text: JSON.stringify(alerts) }
+  } } }
+  const generate = createAlertService(config.weather, { client, reserve: async () => true })
+  const lookup = createWeatherService(config.weather, { cache, google, generate })
+  const english = await lookup({ q: 'Islamabad' })
+  const urdu = await lookup({ ...point, lang: 'ur' })
+  assert.equal(urdu.alertSource, 'gemini')
+  assert.equal(urdu.alerts[0].title, 'تیز ہوا')
+  assert.equal(english.alerts[0].title, 'Gusts')
+  assert.equal(urdu.expiresAt.getTime(), english.expiresAt.getTime())
+  for (const lang of ['ur', 'en']) {
+    assert.equal((await lookup({ q: 'Islamabad', lang })).cached, true)
+    assert.equal((await lookup({ ...point, lang })).cached, true)
+  }
+  assert.equal(instructions.length, 2)
+  assert.match(instructions[0], /plain English/)
+  assert.match(instructions[1], /Pakistani Urdu/)
+  assert.equal(observations, 1)
+  assert.equal(rows.size, 2)
+  await assert.rejects(lookup({ ...point, lang: 'invalid' }), { status: 400 })
+})
+
+test('Roman Urdu cannot be served as a generated Urdu-script alert', async () => {
+  const roman = advice.map(item => ({ ...item, title: 'Tez hawa', action: 'Spray rok dein.' }))
+  const s = setup({ generate: () => ({ text: JSON.stringify(roman) }) })
+  const result = await s.lookup({ ...point, lang: 'ur' })
+  assert.equal(result.alertSource, 'fallback')
+  assert.equal(result.weather.temp, 23)
+  assert.ok(!result.alerts.some(alert => alert.title === 'Tez hawa'))
+})
+
 test('normalized text and GPS hits reuse the same validated 45-minute record with no external calls', async () => {
   const s = setup()
   const first = await s.lookup({ q: 'Islamabad' })
@@ -192,7 +244,8 @@ test('denied, empty or offline Places uses local names and backs off after denia
     assert.equal(response.source, 'local')
     assert.equal(response.suggestions[0].description, 'Multan, Punjab, Pakistan')
     assert.match((await suggest({ q: 'DG Khan' })).suggestions[0].description, /Dera Ghazi Khan/)
-    assert.equal(calls, status === 403 ? 1 : 2)
+    assert.match((await suggest({ q: 'فیصل', lang: 'ur' })).suggestions[0].description, /Faisalabad/)
+    assert.equal(calls, status === 403 ? 1 : 3)
   }
 })
 

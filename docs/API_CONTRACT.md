@@ -59,6 +59,8 @@ A database outage returns 503 with the same fields, `status` set to `degraded` a
 
 ## Weather
 
+Both weather routes accept an optional `lang` query parameter (`en` or `ur`, default `en`). This selects the Places prediction language and the language of generated alerts. Local suggestions keep their canonical descriptions for geocoding. The client translates known names for display. Response fields, severity codes and metric units stay the same.
+
 **GET `/api/weather/suggest?q=Mul`** accepts one location fragment of 2–120 characters. Invalid queries return 400. A throttled request returns 429 with `Retry-After`. Suggestions use Google Places restricted to Pakistan, then local matching if unavailable or empty. Up to five results are returned. Google predictions include a string `placeId`. Local matches have a null ID. No matches gives an empty list. The client submits the selected description as `q` to the existing weather endpoint for geocoding.
 
 ```json
@@ -156,6 +158,8 @@ A concurrent request returns 409 `SYNC_IN_PROGRESS`. The third attempt per IP wi
 ## Send a chat turn
 
 Each request includes `sessionId` and may include `weatherContext`, a single line up to 240 characters. Never send roles, chat history or base64. A prompt or caption over 1,000 characters returns 400.
+
+All three chat submissions accept an optional `lang` field in JSON or multipart data. Use `en` for English or `ur` for Urdu script. Omitting it retains automatic language matching. Unsupported language codes return 400. A prefilled text question may include the original `schemeTitle` (up to 160 characters) so the server can retrieve the public scheme even when the displayed question is translated.
 
 | POST path | Type | Additional fields |
 | --- | --- | --- |

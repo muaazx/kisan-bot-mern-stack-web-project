@@ -135,14 +135,41 @@ test('text uses the latest six messages, weather and 400-token cap', async t => 
   assert.equal((await fetch(base + '/text', post('  '))).status, 400)
 })
 
-function upload(base, field, data, type, duration = 1) {
+function upload(base, field, data, type, duration = 1, lang) {
   const body = new FormData()
   body.append('sessionId', sessionId)
+  if (lang) {
+    body.append('lang', lang)
+    body.append('weatherContext', 'Multan, 28°C')
+  }
   body.append(field, new Blob([data], { type }), 'upload')
   if (field === 'audio') body.append('durationSec', String(duration))
   else body.append('caption', 'Crop spots')
   return fetch(base + (field === 'audio' ? '/voice' : '/image'), { method: 'POST', body })
 }
+
+test('language reaches text, voice and image instructions alongside weather without changing limits', async t => {
+  const received = []
+  const base = await serve(t, input => {
+    received.push(input)
+    return chatRequest(input, [], 400).config
+  })
+  const options = post('Wheat')
+  options.body = JSON.stringify({ sessionId, message: 'گندم', lang: 'en' })
+  const text = await fetch(base + '/text', options)
+  assert.match((await text.json()).systemInstruction, /plain English/)
+  for (const [field, file, mime] of [['audio', wave(15), 'audio/wav'], ['image', tinyImage, 'image/png']]) {
+    const res = await upload(base, field, file, mime, 15, 'ur')
+    assert.equal(res.status, 201)
+    const config = await res.json()
+    assert.match(config.systemInstruction, /Pakistani Urdu/)
+    assert.equal(config.maxOutputTokens, 400)
+    assert.equal(received.at(-1).weatherContext, 'Multan, 28°C')
+  }
+  options.body = JSON.stringify({ sessionId, message: 'Wheat', lang: 'unknown' })
+  assert.equal((await fetch(base + '/text', options)).status, 400)
+  assert.equal(received.length, 3)
+})
 
 test('only valid memory uploads reach inline Gemini parts. Both duration checks and byte limits apply', async t => {
   assert.equal(normalizeMime('audio/webm;codecs=opus'), 'audio/webm')

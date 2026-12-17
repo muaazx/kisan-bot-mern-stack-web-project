@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
 import { startRecorder, compressPhoto } from '../src/features/chat/media.js'
 
-test('scheme cards show only farmer copy, voice and the exact Roman Urdu handoff', async t => {
+test('scheme cards show only farmer copy, voice and the localized handoff', async t => {
   const vite = await createServer({
     server: { middlewareMode: true, hmr: false, watch: null },
     optimizeDeps: { noDiscovery: true },
@@ -29,7 +29,8 @@ test('scheme cards show only farmer copy, voice and the exact Roman Urdu handoff
     'Benefits for Farmers', 'Listen', 'Ask KisanBot', 'Official Link', scheme.sourceUrl]) assert.ok(html.includes(value))
   assert.equal(html.match(/<li>/g).length, 2)
   assert.doesNotMatch(html, /127|123456|98765|2026-27|bureaucratic|Procurement|Allocation|Total Cost|Sr No/)
-  assert.equal(askPrompt(scheme.simpleTitle), 'Explain Farm machinery subsidy in simple Roman Urdu: who can apply and how?')
+  const { translate } = await vite.ssrLoadModule('/src/i18n/translations.js')
+  assert.equal(askPrompt(scheme.simpleTitle, translate.bind(null, 'ur')), 'زرعی مشینری پر سبسڈی کے لیے کون درخواست دے سکتا ہے اور کیسے؟')
 })
 
 test('recording falls back to Ogg, stops inside 15 seconds and releases microphone', t => {

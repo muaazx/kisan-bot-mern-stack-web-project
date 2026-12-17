@@ -1,3 +1,6 @@
+import PageHeading from '../../components/PageHeading.jsx'
+import { useLanguage } from '../../i18n/LanguageContext.jsx'
+import { translatedNotice } from '../../i18n/translations.js'
 import { useEffect, useRef, useState } from 'react'
 import { farmApi } from '../../lib/farmApi.js'
 import RefreshTools from '../../components/RefreshTools.jsx'
@@ -6,31 +9,33 @@ import { CircleCheck, ExternalLink, Search } from 'lucide-react'
 import './schemes.css'
 
 const categories = ['All', 'Machinery & Subsidy', 'Irrigation & Water', 'Crop & Research', 'Farmer Services']
-export const askPrompt = title => 'Explain ' + title + ' in simple Roman Urdu: who can apply and how?'
+export const askPrompt = (title, t) => t('Who can apply for {title} and how?', { title: t(title) })
 
 export function SchemeCard({ scheme, onAsk }) {
+  const { t } = useLanguage()
   const { simpleTitle, category, scope, timeline, farmerBenefits, sourceUrl } = scheme
   return (
     <article className="surface scheme-card">
       <div>
-        <div className="scheme-label"><span>{category}</span>{timeline}</div>
-        <h2>{simpleTitle}</h2>
+        <div className="scheme-label"><span>{t(category)}</span><bdi dir="ltr">{timeline}</bdi></div>
+        <h2>{t(simpleTitle)}</h2>
       </div>
-      <p>{scope}</p>
-      <ul aria-label="Benefits for Farmers">
-        {farmerBenefits.map(benefit => <li key={benefit}><CircleCheck size={20} />{benefit}</li>)}
+      <p>{t(scope)}</p>
+      <ul aria-label={t("Benefits for Farmers")}>
+        {farmerBenefits.map(benefit => <li key={benefit}><CircleCheck size={20} />{t(benefit)}</li>)}
       </ul>
       <div className="scheme-actions">
-        <ListenButton text={simpleTitle + '. ' + scope + ' Benefits for farmers. ' + farmerBenefits.join('. ')} />
-        <button className="btn primary" onClick={() => onAsk(askPrompt(simpleTitle))}>Ask KisanBot</button>
+        <ListenButton text={[t(simpleTitle), t(scope), t('Benefits for Farmers'), ...farmerBenefits.map(item => t(item))].join('. ')} />
+        <button className="btn primary" onClick={() => onAsk(askPrompt(simpleTitle, t), simpleTitle)}>{t("Ask KisanBot")}</button>
         <a className="round" href={sourceUrl} target="_blank" rel="noopener noreferrer"
-          aria-label="Official Link" title="Official Link"><ExternalLink size={20} /></a>
+          aria-label={t("Official Link")} title={t("Official Link")}><ExternalLink size={20} /></a>
       </div>
     </article>
   )
 }
 
 export default function SchemesPanel({ onAsk }) {
+  const { t } = useLanguage()
   const [snapshot, setSnapshot] = useState(null)
   const [category, setCategory] = useState('All')
   const [search, setSearch] = useState('')
@@ -85,27 +90,23 @@ export default function SchemesPanel({ onAsk }) {
 
   const term = search.trim().toLowerCase()
   const visible = (snapshot?.schemes ?? []).filter(row => (category === 'All' || row.category === category)
-    && [row.simpleTitle, row.scope, ...row.farmerBenefits, row.title, ...row.targets].some(s => s.toLowerCase().includes(term)))
+    && [row.simpleTitle, row.scope, ...row.farmerBenefits, row.title, ...row.targets].some(s => s && (s.toLowerCase().includes(term) || t(s).toLowerCase().includes(term))))
   return <>
-    <div className="page-heading scheme-heading">
-      <div>
-        <h1>Punjab Farmer Schemes</h1>
-        <p>A simple guide to government support for farmers</p>
-      </div>
+    <PageHeading page="schemes">
       <RefreshTools name="Schemes" lastUpdated={snapshot?.meta.lastUpdated} busy={busy} seconds={seconds} onRefresh={() => load(true)} />
-    </div>
-    {notice && <p className="notice" role="status">{notice}</p>}
+    </PageHeading>
+    {notice && <p className="notice" role="status">{translatedNotice(t, notice, 'Scheme storage is temporarily unavailable.')}</p>}
     <div className="filters scheme-filters">
       <label className="search"><Search size={20} /><input type="search" value={search} onChange={e => setSearch(e.target.value)}
-        maxLength={120} aria-label="Search schemes" placeholder="Search schemes" /></label>
-      <div className="chips" role="group" aria-label="Filter schemes">
+        maxLength={120} aria-label={t("Search schemes")} placeholder={t("Search schemes")} /></label>
+      <div className="chips" role="group" aria-label={t("Filter schemes")}>
         {categories.map(name => <button key={name} aria-pressed={name === category}
-          onClick={() => setCategory(name)}>{name}</button>)}
+          onClick={() => setCategory(name)}>{t(name)}</button>)}
       </div>
     </div>
     {visible.length ? <div className="scheme-grid">{visible.map(row =>
       <SchemeCard key={row.schemeKey} scheme={row} onAsk={onAsk} />)}</div>
-      : <div className="empty" role="status"><h2>{busy ? 'Loading schemes…' :
-        snapshot?.schemes.length ? 'No matching schemes' : 'No saved schemes yet'}</h2></div>}
+      : <div className="empty" role="status"><h2>{t(busy ? 'Loading schemes…' :
+        snapshot?.schemes.length ? 'No matching schemes' : 'No saved schemes yet')}</h2></div>}
   </>
 }

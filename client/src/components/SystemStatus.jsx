@@ -1,3 +1,4 @@
+import { useLanguage } from '../i18n/LanguageContext.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { readHealth } from '../lib/health.js'
 import { ChevronDown } from 'lucide-react'
@@ -11,6 +12,7 @@ const labels = {
 }
 
 export default function SystemStatus() {
+  const { t } = useLanguage()
   const [health, setHealth] = useState({ state: 'checking' })
   const [attempt, setAttempt] = useState(0)
   const details = useRef(null)
@@ -48,21 +50,21 @@ export default function SystemStatus() {
       }
     }}>
       <summary data-state={health.state}>
-        <span aria-live="polite">{labels[health.state]}</span>
+        <span aria-live="polite">{t(labels[health.state])}</span>
         <ChevronDown size={14} />
       </summary>
       <div className="status-panel">
-        <strong>System status</strong>
+        <strong>{t("System status")}</strong>
         {health.uptime != null ? (
           <dl>
-            <dt>API server</dt><dd>Online</dd>
-            <dt>MongoDB</dt><dd>{health.database}</dd>
-            <dt>Uptime</dt><dd>{Math.floor(health.uptime / 60)}m {health.uptime % 60}s</dd>
+            <dt>{t("API server")}</dt><dd>{t("Online")}</dd>
+            <dt>MongoDB</dt><dd>{t(health.database)}</dd>
+            <dt>{t("Uptime")}</dt><dd>{t('{min}m {sec}s', { min: Math.floor(health.uptime / 60), sec: health.uptime % 60 })}</dd>
           </dl>
         ) : (
-          <p>{health.state === 'limited' ? 'Too many status checks.' : labels[health.state]}</p>
+          <p>{t(health.state === 'limited' ? 'Too many status checks.' : labels[health.state])}</p>
         )}
-        <small>Updates every 30 seconds</small>
+        <small>{t("Updates every 30 seconds")}</small>
       </div>
     </details>
   )

@@ -15,7 +15,8 @@ export function upload(field, maxBytes) {
   const parse = multer({
     storage: multer.memoryStorage(),
     // Busboy emits its limit event at equality. Check the inclusive limit below too.
-    limits: { fileSize: maxBytes + 1, files: 1, fields: 3, fieldSize: 4096, parts: 5 },
+    // One file plus session, lang, optional weather and caption/duration.
+    limits: { fileSize: maxBytes + 1, files: 1, fields: 4, fieldSize: 4096, parts: 6 },
   }).single(field)
   return (req, res, next) => {
     if (!req.is('multipart/form-data')) return next(invalid())

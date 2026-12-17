@@ -19,7 +19,7 @@ test('mandi averages use matching 40 kg observations only', () => {
   assert.ok(commodityAverages([]).every(p => p.average === null))
 })
 
-async function mount(t, reduced = false, reply) {
+async function mount(t, reduced = false, reply, language, { mobile = false, theme } = {}) {
   const vite = await createServer({
     server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true },
   })
@@ -27,7 +27,9 @@ async function mount(t, reduced = false, reply) {
   const dom = new JSDOM('<div id="app"></div>', { url: 'http://localhost:5173' })
   const { window } = dom
   const { document } = window
-  window.matchMedia = () => ({ matches: reduced, addEventListener() {}, removeEventListener() {} })
+  if (language) window.localStorage.setItem('agrisol_lang', language)
+  if (theme) window.localStorage.setItem('agrisol_theme', theme)
+  window.matchMedia = query => ({ matches: query.includes('max-width') ? mobile : reduced, addEventListener() {}, removeEventListener() {} })
   window.scrollTo = () => {}
   const previous = {}
   for (const [key, value] of Object.entries({ window, document, localStorage: window.localStorage, IS_REACT_ACT_ENVIRONMENT: true })) {
@@ -64,8 +66,109 @@ async function mount(t, reduced = false, reply) {
   const get = selector => document.querySelector(selector)
   const click = selector => act(async () => get(selector).click())
   const tick = ms => act(async () => t.mock.timers.tick(ms))
-  return { get, click, tick, window }
+  const remount = () => act(async () => root.render(createElement(App, { key: 'remounted' })))
+  return { get, click, tick, window, remount }
 }
+
+test('EN and Urdu switch all five tabs, keep translated prices legible and preserve the session', async t => {
+  const { window, get, click } = await mount(t, true)
+  const html = window.document.documentElement
+  assert.equal(html.lang, 'en')
+  assert.equal(html.dir, 'ltr')
+  await click('.language-switch [lang=ur]')
+  assert.equal(html.lang, 'ur')
+  assert.equal(html.dir, 'rtl')
+  assert.equal(window.localStorage.getItem('agrisol_lang'), 'ur')
+  assert.equal(get('.language-switch [lang=ur]').getAttribute('aria-pressed'), 'true')
+  assert.match(get('.hero h2').textContent, /بہتر کاشت/)
+  assert.match(get('.highlights').textContent, /گندم/)
+  assert.match(get('.site-footer').textContent, /کسان بوٹ/)
+  await click('#weather')
+  assert.equal(get('.location-form input').placeholder, 'شہر یا گاؤں تلاش کریں')
+  await click('#rates')
+  assert.equal(get('.rates-panel h1').textContent, 'پنجاب کی منڈیوں کے نرخ')
+  assert.match(get('.rates-table').textContent, /گندم/)
+  assert.equal(get('.primary-price [dir=ltr]').textContent, 'PKR 4,000')
+  await click('#schemes')
+  assert.equal(get('.scheme-card h2').textContent, 'زرعی مشینری پر سبسڈی')
+  await click('.scheme-actions .primary')
+  assert.match(get('textarea').value, /کون درخواست/)
+  assert.equal(get('.chat-panel h1').textContent, 'کسان بوٹ رہنما')
+  const session = window.localStorage.getItem('agrisol.chat.session')
+  await click('.language-switch [lang=en]')
+  assert.equal(html.dir, 'ltr')
+  assert.equal(html.lang, 'en')
+  assert.equal(window.localStorage.getItem('agrisol_lang'), 'en')
+  assert.equal(window.localStorage.getItem('agrisol.chat.session'), session)
+  assert.equal(get('.chat-panel h1').textContent, 'KisanBot Assistant')
+  assert.equal(get('textarea').value, 'Who can apply for Farm machinery subsidy and how?')
+  await act(async () => {
+    const draft = get('textarea')
+    Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set.call(draft, 'My own draft')
+    draft.dispatchEvent(new window.Event('input', { bubbles: true }))
+  })
+  await click('.language-switch [lang=ur]')
+  assert.equal(get('textarea').value, 'My own draft')
+})
+
+test('restores Urdu, prefers ur-PK speech and sends the localized question with the original scheme title', async t => {
+  let sent, spoken
+  const { window, click, get } = await mount(t, true, (url, options) => {
+    if (url.includes('/chat/text')) {
+      sent = JSON.parse(options.body)
+      return Response.json({ user: { role: 'user', text: sent.message, sequence: 1 },
+        assistant: { role: 'assistant', text: 'مزید معلومات لیں', sequence: 2 } })
+    }
+    if (url.includes('/chat/')) return Response.json({ messages: [] })
+    return Response.json({ rates: [], meta: {}, schemes: [{
+      simpleTitle: 'Farm machinery subsidy', schemeKey: 'farm', category: 'Machinery & Subsidy',
+      scope: 'Punjab helps farmers pay for selected farm tools.', targets: [],
+      farmerBenefits: ['60% subsidy on eligible equipment', 'Choose from two groups of tools'],
+    }] })
+  }, 'ur')
+  assert.equal(window.document.documentElement.dir, 'rtl')
+  window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text } }
+  window.speechSynthesis = { getVoices: () => [{ lang: 'ur' }, { lang: 'ur-PK' }],
+    speak: line => { spoken = line }, cancel() {} }
+  await click('#schemes')
+  await click('.listen')
+  assert.equal(spoken.voice.lang, 'ur-PK')
+  assert.match(spoken.text, /60% سبسڈی/)
+  assert.equal(get('.listen').textContent, 'روکیں')
+  await click('.scheme-actions .primary')
+  await click('.send')
+  assert.equal(sent.lang, 'ur')
+  assert.equal(sent.schemeTitle, 'Farm machinery subsidy')
+  window.speechSynthesis.getVoices = () => [{ lang: 'en-US' }]
+  await click('.bubble .listen')
+  assert.equal(spoken.voice, undefined)
+  assert.equal(spoken.text, 'مزید معلومات لیں')
+})
+
+test('switching languages refreshes active alerts for the same coordinates', async t => {
+  const calls = []
+  const { get, click, window } = await mount(t, true, url => {
+    if (!url.includes('/weather?')) return Response.json({ rates: [], schemes: [], meta: {} })
+    calls.push(url)
+    const title = url.includes('lang=ur') ? 'تیز ہوا' : 'High wind'
+    return Response.json({ locationName: 'Multan', lat: 30.2, lng: 71.5, fetchedAt: new Date(),
+      weather: { temp: 28, conditionText: 'Clear' }, alertSource: 'gemini',
+      alerts: [{ title, action: title, severity: 'low' }] })
+  })
+  await click('#weather')
+  await act(async () => {
+    const field = get('.location-form input')
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(field, 'Multan')
+    field.dispatchEvent(new window.Event('input', { bubbles: true }))
+  })
+  await click('.location-form [type=submit]')
+  assert.equal(get('.farm-alerts h3').textContent, 'High wind')
+  await click('.language-switch [lang=ur]')
+  assert.equal(calls.at(-1), '/api/weather?lat=30.2&lng=71.5&lang=ur')
+  assert.equal(get('.farm-alerts h3').textContent, 'تیز ہوا')
+  assert.equal(get('.conditions h2').textContent, 'ملتان')
+  assert.equal(get('.temperature strong').textContent, '28°C')
+})
 
 test('Home reads three mandi averages and two farmer summaries without submitting a refresh', async t => {
   const requests = []
@@ -112,7 +215,7 @@ test('a rates outage leaves saved schemes and all tool links available', async t
 
 test('slides advance at six seconds, pause on hover and focus, and wrap with manual controls', async t => {
   const { get, click, tick, window } = await mount(t)
-  const title = () => get('.hero h1').textContent
+  const title = () => get('.hero h2').textContent
   const mouse = name => act(async () => get('.hero').dispatchEvent(new window.MouseEvent(name, { bubbles: true })))
   assert.match(title(), /Smarter Farming/)
   await tick(5999)
@@ -170,7 +273,7 @@ test('location suggestions debounce, cancel stale requests and support keyboard,
   assert.equal(field.getAttribute('aria-activedescendant'), 'place-1')
   await key('Enter')
   assert.equal(field.value, suggestions[1].description)
-  assert.equal(calls.at(-1), '/api/weather?q=Multan+Saddar%2C+Punjab%2C+Pakistan')
+  assert.equal(calls.at(-1), '/api/weather?q=Multan+Saddar%2C+Punjab%2C+Pakistan&lang=en')
   assert.equal(get('[role=listbox]'), null)
   await type('Mult')
   await tick(250)
@@ -185,14 +288,14 @@ test('location suggestions debounce, cancel stale requests and support keyboard,
   await click('[role=option]')
   await tick(300)
   assert.equal(field.value, suggestions[0].description)
-  assert.equal(calls.at(-1), '/api/weather?q=Multan%2C+Punjab%2C+Pakistan')
+  assert.equal(calls.at(-1), '/api/weather?q=Multan%2C+Punjab%2C+Pakistan&lang=en')
   assert.equal(get('[role=listbox]'), null)
 })
 
 test('a searched city can be shared with a chat prompt and the saved turn cleared', async t => {
   let sent, cleared
   const { get, click, window } = await mount(t, true, (url, options) => {
-    if (url === '/api/weather?q=Multan') return Response.json({
+    if (url === '/api/weather?q=Multan&lang=en') return Response.json({
       locationName: 'Multan', weather: { temp: 25, windSpeed: 14, conditionText: 'Clear' },
       alerts: [], cached: false, fetchedAt: '2026-12-17T13:30:00Z',
     })
@@ -223,6 +326,7 @@ test('a searched city can be shared with a chat prompt and the saved turn cleare
   await click('.starters button')
   await click('.composer .send')
   assert.equal(sent.weatherContext, 'Multan, 25°C, Wind 14 km/h')
+  assert.equal(sent.lang, 'en')
   assert.match(get('.bubble.assistant').textContent, /Check the forecast/)
   await click('.chat-heading .clear')
   assert.equal(cleared, '/api/chat/' + sent.sessionId)
@@ -235,7 +339,7 @@ test('reduced motion, all five tabs, slide CTAs, live summaries and scheme hando
   assert.equal(tab(), 'home')
   assert.match(get('.pulse').textContent, /PKR 4,000/)
   await tick(12000)
-  assert.match(get('.hero h1').textContent, /Smarter Farming/)
+  assert.match(get('.hero h2').textContent, /Smarter Farming/)
   for (const [label, target] of [['Weather Alerts', 'weather'], ['Mandi Rates', 'rates'], ['Voice Crop Doctor', 'chat']]) {
     await click('[aria-label="' + label + '"]')
     await click('.hero-actions .hero-primary')
@@ -250,7 +354,121 @@ test('reduced motion, all five tabs, slide CTAs, live summaries and scheme hando
   }
   await click('.scheme-actions .primary')
   assert.equal(tab(), 'chat')
-  assert.equal(get('textarea').value, 'Explain Farm machinery subsidy in simple Roman Urdu: who can apply and how?')
+  assert.equal(get('textarea').value, 'Who can apply for Farm machinery subsidy and how?')
   await act(async () => get('#chat').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Home', bubbles: true })))
   assert.equal(tab(), 'home')
+})
+
+test('desktop sidebar keeps five visible choices, one current page and one heading', async t => {
+  const { window, click, get } = await mount(t, true)
+  const titles = {
+    home: 'Dashboard Overview', weather: 'Weather & AI Alerts', rates: 'Punjab Mandi Rates',
+    chat: 'KisanBot Assistant', schemes: 'Punjab Farmer Schemes',
+  }
+  assert.equal(get('.mobile-bar'), null)
+  assert.ok(get('.sidebar .status'))
+  assert.equal(get('.sidebar').hasAttribute('inert'), false)
+  for (const [id, title] of Object.entries(titles)) {
+    await click('#' + id)
+    assert.equal(window.document.querySelectorAll('.sidebar [role=tab]').length, 5)
+    assert.equal(window.document.querySelectorAll('[aria-current=page]').length, 1)
+    assert.equal(get('[aria-current=page]').id, id)
+    assert.equal(window.document.querySelectorAll('h1').length, 1)
+    assert.equal(get('main .page-heading h1').textContent, title)
+    assert.equal(get('h1').closest('[hidden]'), null)
+  }
+})
+
+test('mobile drawer locks the workspace, traps focus, closes four ways and handles Urdu navigation', async t => {
+  const { window, click, get } = await mount(t, true, undefined, 'en', { mobile: true })
+  const { document } = window
+  const key = (key, shiftKey = false) => act(async () =>
+    document.dispatchEvent(new window.KeyboardEvent('keydown', { key, shiftKey, bubbles: true })))
+  const check = open => {
+    assert.equal(get('.menu-toggle').getAttribute('aria-expanded'), String(open))
+    assert.equal(get('.menu-toggle').getAttribute('aria-controls'), 'sidebar')
+    assert.equal(get('.workspace').hasAttribute('inert'), open)
+    assert.equal(get('#sidebar').hasAttribute('inert'), !open)
+    assert.equal(document.body.style.overflow, open ? 'hidden' : '')
+  }
+  check(false)
+  for (const dismiss of ['.menu-close', 'Escape', '.backdrop', '#chat']) {
+    await click('.menu-toggle')
+    check(true)
+    assert.ok(document.activeElement.matches('.menu-close'))
+    get('.sidebar .brand').focus()
+    await key('Tab', true)
+    assert.ok(document.activeElement.matches('.sidebar .ask'))
+    if (dismiss === '#chat') await click('.language-switch [lang=ur]')
+    if (dismiss === 'Escape') await key('Escape')
+    else await click(dismiss)
+    check(false)
+    assert.ok(document.activeElement.matches('.menu-toggle'))
+  }
+  assert.equal(document.documentElement.dir, 'rtl')
+  assert.equal(get('[aria-current=page]').id, 'chat')
+  assert.equal(get('.mobile-bar > span').textContent, 'کسان بوٹ')
+  assert.equal(get('.composer textarea').maxLength, 1000)
+  assert.ok(get('.composer .send'))
+  assert.match(get('.composer .mic').getAttribute('aria-label'), /15|۱۵/)
+})
+
+test('theme defaults to light, persists across remounts and translates the next action', async t => {
+  const { window, click, get, remount } = await mount(t, true)
+  const html = window.document.documentElement
+  function check(theme, label) {
+    assert.equal(html.dataset.theme, theme)
+    assert.equal(html.style.colorScheme, theme)
+    assert.equal(window.localStorage.getItem('agrisol_theme'), theme)
+    assert.equal(get('.theme-toggle').getAttribute('aria-label'), label)
+  }
+  check('light', 'Switch to dark theme')
+  await click('.theme-toggle')
+  check('dark', 'Switch to light theme')
+  await remount()
+  check('dark', 'Switch to light theme')
+  await click('.language-switch [lang=ur]')
+  check('dark', 'ہلکا رنگ منتخب کریں')
+  await click('.theme-toggle')
+  check('light', 'گہرا رنگ منتخب کریں')
+})
+
+test('mobile rates keep each labeled field, filter and search, then refresh without losing the selection', async t => {
+  const rates = [
+    { cropName: 'Wheat', category: 'Crops', variety: 'گندم', market: 'Kasur Mandi', pricePer40Kg: 5200,
+      pricePer100Kg: 13000, minPrice40Kg: 5000, maxPrice40Kg: 5400, officialDate: '2026-12-16' },
+    { cropName: 'Garlic', category: 'Spices', market: 'Lahore Mandi', pricePer40Kg: 9600 },
+  ]
+  let updates = 0
+  const { window, click, get } = await mount(t, true, (url, options) => {
+    if (url.includes('schemes')) return Response.json({ schemes: [], meta: {} })
+    if (url.endsWith('/refresh')) {
+      assert.equal(options.method, 'POST')
+      rates[0].pricePer40Kg = 5300
+      updates++
+    }
+    return Response.json({ rates, meta: { source: 'Mandi' } })
+  }, 'en', { mobile: true, theme: 'dark' })
+  await click('.menu-toggle')
+  await click('#rates')
+  await click('.chips button:nth-child(2)')
+  const row = get('.rates-table tbody tr')
+  assert.equal(get('tbody').children.length, 1)
+  assert.equal(row.querySelectorAll('[role=cell][data-label]').length, 6)
+  for (const value of ['Wheat', 'گندم', 'Crops', 'Kasur Mandi', 'PKR 5,200', '5,000 – 5,400', '13,000', '16 Dec 2026']) {
+    assert.ok(row.textContent.includes(value), value)
+  }
+  const search = value => act(async () => {
+    const field = get('.rates-panel input')
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(field, value)
+    field.dispatchEvent(new window.Event('input', { bubbles: true }))
+  })
+  await search('Lahore')
+  assert.equal(get('tbody'), null)
+  await search('Kasur')
+  await click('.freshness-tools button')
+  assert.equal(updates, 1)
+  assert.equal(get('.primary-price').textContent, 'PKR 5,300')
+  assert.equal(get('.chips [aria-pressed=true]').textContent, 'Crops')
+  assert.equal(get('.rates-panel input').value, 'Kasur')
 })

@@ -1,13 +1,20 @@
 import { apiFetch } from '../../lib/farmApi.js'
 export const filters = ['All', 'Crops', 'Pulses & Seeds', 'Spices']
-const localDate = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
 const price = new Intl.NumberFormat('en-PK', { maximumFractionDigits: 2 })
 
 export const money = value => value == null ? '—' : price.format(value)
-export const timestamp = value => value ? localDate.format(new Date(value)) : 'Not synced yet'
+export const timestamp = (value, locale = 'en-GB') => value
+  ? new Date(value).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }) : 'Not synced yet'
 
-export function relativeTime(value, now) {
+export function relativeTime(value, now, locale) {
   const minutes = Math.max(0, Math.floor((now - Date.parse(value)) / 60000))
+  if (locale === 'ur-PK') {
+    if (!minutes) return 'ابھی'
+    const format = new Intl.RelativeTimeFormat(locale)
+    if (minutes < 60) return format.format(-minutes, 'minute')
+    if (minutes < 1440) return format.format(-Math.floor(minutes / 60), 'hour')
+    return format.format(-Math.floor(minutes / 1440), 'day')
+  }
   if (minutes < 1) return 'just now'
   if (minutes < 60) return minutes + ' min ago'
   if (minutes < 1440) return Math.floor(minutes / 60) + ' hr ago'
@@ -15,10 +22,10 @@ export function relativeTime(value, now) {
   return days + (days === 1 ? ' day ago' : ' days ago')
 }
 
-export function filterRates(rows, category, search) {
+export function filterRates(rows, category, search, t = value => value) {
   const term = search.trim().toLowerCase()
   return rows.filter(row => (category === 'All' || row.category === category)
-    && [row.cropName, row.variety, row.market].some(label => label?.toLowerCase().includes(term)))
+    && [row.cropName, row.variety, row.market].some(label => label && (label.toLowerCase().includes(term) || t(label).toLowerCase().includes(term))))
 }
 
 export async function requestRates(refresh, signal) {

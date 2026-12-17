@@ -29,9 +29,13 @@ export function chatRoutes(config, service = createKisanBotService(config)) {
   function turn(inputType, key) {
     return async (req, res) => {
       const body = req.body ?? {}
-      if (Object.keys(body).some(k => !['sessionId', 'weatherContext', key].includes(k) || typeof body[k] !== 'string')) {
+      const fields = ['sessionId', 'weatherContext', 'lang', key]
+      if (inputType === 'text') fields.push('schemeTitle')
+      if (Object.keys(body).some(k => !fields.includes(k) || typeof body[k] !== 'string')) {
         throw bad('Unexpected or repeated field.')
       }
+      if (body.lang !== undefined && !['en', 'ur'].includes(body.lang)) throw bad('Unsupported language.')
+      if (body.schemeTitle?.length > 160) throw bad('Invalid scheme title.')
       const id = sessionId(body.sessionId)
       const context = body.weatherContext?.trim().replace(/\s+/g, ' ')
       if (context?.length > 240) throw bad('Weather context is too long.')
@@ -40,7 +44,9 @@ export function chatRoutes(config, service = createKisanBotService(config)) {
       if (inputType === 'text' && !raw?.trim()) throw bad('Enter a question.')
       const media = inputType === 'text' ? {} : await validateMedia(inputType, req.file, body, config.chat)
       const text = raw?.trim() || (inputType === 'voice' ? 'Voice note' : 'Crop photo')
-      const result = await service.send({ sessionId: id, inputType, text, weatherContext: context, ...media })
+      const result = await service.send({
+        sessionId: id, inputType, text, weatherContext: context, lang: body.lang, schemeTitle: body.schemeTitle, ...media,
+      })
       res.status(201).json(result)
     }
   }

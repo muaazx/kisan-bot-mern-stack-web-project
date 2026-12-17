@@ -1,12 +1,21 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" dir="ltr">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#F8F7F4" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#0F2E1E" />
+    <style>html{background:#F6F7F2}html[data-theme="dark"]{background:#0B1410}</style>
+    <script>
+      (() => {
+        let theme = 'light'
+        try { if (localStorage.getItem('agrisol_theme') === 'dark') theme = 'dark' } catch {}
+        document.documentElement.dataset.theme = theme
+        document.documentElement.style.colorScheme = theme
+      })()
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&amp;display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;600;700&amp;family=Outfit:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;600;700&amp;display=swap" />
     <link rel="preload" as="image" href="/images/hero-1.jpg" />
     <link rel="icon" href="/mark.svg" type="image/svg+xml" />
     <title>AgriSol · Farm assistant</title>

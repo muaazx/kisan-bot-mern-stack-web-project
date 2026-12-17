@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import express from 'express'
 import cors from 'cors'
 import { databaseStatus } from './config/db.js'
@@ -8,15 +7,16 @@ import { ratesRoutes } from './routes/ratesRoutes.js'
 import { chatRoutes } from './routes/chatRoutes.js'
 import { schemesRoutes } from './routes/schemesRoutes.js'
 import { handleError, notFound, sendError } from './middleware/errors.js'
+import { requestLogger } from './middleware/requestLogger.js'
 
 export function createApp(config, checkDatabase = databaseStatus, lookupWeather) {
   const app = express()
   const origins = config.origins ?? [config.origin]
   app.set('trust proxy', 1)
   app.disable('x-powered-by')
+  app.use(requestLogger)
   app.use((req, res, next) => {
     res.set({
-      'X-Request-Id': randomUUID(),
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
     })

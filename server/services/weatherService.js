@@ -5,12 +5,14 @@ import { createAlertService } from './geminiAlertService.js'
 import { localPlaces } from '../config/pakistanPlaces.js'
 
 const normalize = value => value.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLowerCase()
-const alias = value => createHash('sha256').update(normalize(value)).digest('hex')
+// Preserve existing English keys. Never return another language's generated advice.
+const localized = (value, lang) => lang === 'ur' ? 'ur-PK:' + value : value
+const alias = (value, lang) => localized(createHash('sha256').update(normalize(value)).digest('hex'), lang)
 
 export function createSuggestionService({ mapsKey }, request = fetch) {
   let retryAt = 0
   return async query => {
-    const { q } = parseLocation(query)
+    const { q, lang } = parseLocation(query)
     if (!q) throw new WeatherError(400, 'INVALID_REQUEST', 'Enter a city or village.')
     if (mapsKey && Date.now() >= retryAt) {
       try {
@@ -20,7 +22,7 @@ export function createSuggestionService({ mapsKey }, request = fetch) {
             'Content-Type': 'application/json', 'X-Goog-Api-Key': mapsKey,
             'X-Goog-FieldMask': 'suggestions.placePrediction.placeId,suggestions.placePrediction.text.text',
           },
-          body: JSON.stringify({ input: q, includedRegionCodes: ['pk'], includedPrimaryTypes: ['(regions)'], languageCode: 'en' }),
+          body: JSON.stringify({ input: q, includedRegionCodes: ['pk'], includedPrimaryTypes: ['(regions)'], languageCode: lang }),
         })
         if ([401, 403, 429].includes(response.status)) retryAt = Date.now() + 60000
         if (response.ok) {
@@ -43,19 +45,21 @@ export function createSuggestionService({ mapsKey }, request = fetch) {
   }
 }
 
-function cell(lat, lng) {
+function cell(lat, lng, lang) {
   const rounded = [lat, lng].map(n => Number(n.toFixed(2)))
-  return { lat: rounded[0], lng: rounded[1], key: rounded.map(n => n.toFixed(2)).join(',') }
+  const coordinates = rounded.map(n => n.toFixed(2)).join(',')
+  return { lat: rounded[0], lng: rounded[1], key: localized(coordinates, lang), lang }
 }
 
-function parseLocation(query) {
+function parseLocation({ lang = 'en', ...query }) {
+  if (!['en', 'ur'].includes(lang)) throw new WeatherError(400, 'INVALID_REQUEST', 'Unsupported language.')
   const { q, lat, lng } = query
   const keys = Object.keys(query)
   if (keys.length === 1 && typeof q === 'string' && normalize(q).length >= 2 && q.length <= 120) {
-    return { q: q.trim() }
+    return { q: q.trim(), lang }
   }
   const valid = (v, max) => typeof v === 'string' && /^-?\d+(?:\.\d+)?$/.test(v) && Math.abs(Number(v)) <= max
-  if (keys.length === 2 && valid(lat, 90) && valid(lng, 180)) return cell(Number(lat), Number(lng))
+  if (keys.length === 2 && valid(lat, 90) && valid(lng, 180)) return cell(Number(lat), Number(lng), lang)
   throw new WeatherError(400, 'INVALID_REQUEST', 'Enter a city or village, or provide a valid latitude and longitude.')
 }
 
@@ -81,14 +85,17 @@ export function createWeatherService(config, {
   }
 
   async function forCell(point, resolved, queryHash) {
-    const { key, lat, lng } = point
+    const { key, lat, lng, lang } = point
     const existing = await fresh({ key })
     if (existing) return present(existing, true)
-    const { locationName } = resolved ?? await google.geocode({ lat, lng })
-    const summary = await google.environment({ lat, lng })
-    const fetchedAt = new Date()
-    const advice = await generate(summary)
-    const aliases = [...new Set([alias(locationName), queryHash].filter(Boolean))]
+    const other = await fresh({ key: cell(lat, lng, lang === 'ur' ? 'en' : 'ur').key })
+    const { locationName } = resolved ?? other ?? await google.geocode({ lat, lng })
+    const summary = other
+      ? { weather: other.weather, airQuality: other.airQuality, pollen: other.pollen }
+      : await google.environment({ lat, lng })
+    const fetchedAt = other?.fetchedAt ?? new Date()
+    const advice = await generate(summary, lang)
+    const aliases = [...new Set([alias(locationName, lang), queryHash].filter(Boolean))]
     const row = await cache.findOneAndUpdate({ key }, { $set: {
       key, lat, lng, locationName, aliases, ...summary, ...advice,
       fetchedAt, expiresAt: new Date(fetchedAt.getTime() + ttlMs),
@@ -104,12 +111,12 @@ export function createWeatherService(config, {
       }
       await cache.init()
       if (!input.q) return await share(input.key, () => forCell(input))
-      const hash = alias(input.q)
+      const hash = alias(input.q, input.lang)
       return await share(hash, async () => {
         const existing = await fresh({ aliases: hash })
         if (existing) return present(existing, true)
         const resolved = await google.geocode(input)
-        const point = cell(resolved.lat, resolved.lng)
+        const point = cell(resolved.lat, resolved.lng, input.lang)
         const joined = inFlight.has(point.key)
         const result = await share(point.key, () => forCell(point, resolved, hash))
         // Remember new spellings without extending the original deadline.

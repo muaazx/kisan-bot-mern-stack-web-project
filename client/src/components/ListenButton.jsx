@@ -1,3 +1,4 @@
+import { useLanguage } from '../i18n/LanguageContext.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { Square, Volume2 } from 'lucide-react'
 
@@ -5,10 +6,11 @@ import { Square, Volume2 } from 'lucide-react'
 let stopCurrent
 
 export default function ListenButton({ text, active = true }) {
+  const { t, lang } = useLanguage()
   const [speaking, setSpeaking] = useState(false)
   const [failed, setFailed] = useState(false)
   const owner = useRef(null)
-  useEffect(() => () => owner.current?.(), [active, text])
+  useEffect(() => () => owner.current?.(), [active, text, lang])
   if (!active || typeof window === 'undefined' || !window.speechSynthesis
     || !window.SpeechSynthesisUtterance || import.meta.env.VITE_ENABLE_SPEECH_SYNTHESIS === 'false') return null
 
@@ -18,7 +20,15 @@ export default function ListenButton({ text, active = true }) {
     setFailed(false)
     const speech = window.speechSynthesis
     const line = new window.SpeechSynthesisUtterance(text)
-    line.lang = /[\u0600-\u06ff]/.test(text) ? 'ur-PK' : 'en-PK'
+    const voices = speech.getVoices?.() ?? []
+    const preferred = voices.find(voice => voice.lang.toLowerCase() === lang + '-pk')
+      ?? voices.find(voice => voice.lang.split(/[-_]/)[0].toLowerCase() === lang)
+    if (preferred) {
+      line.voice = preferred
+      line.lang = preferred.lang
+    } else if (!voices.length) {
+      line.lang = lang + '-PK'
+    }
     line.rate = 0.9
     function finish() {
       if (owner.current !== stop) return
@@ -40,8 +50,8 @@ export default function ListenButton({ text, active = true }) {
   }
   return <>
     <button className="listen" type="button" onClick={play} aria-pressed={speaking}>
-      {speaking ? <Square size={17} /> : <Volume2 size={20} />}{speaking ? 'Stop' : 'Listen'}
+      {speaking ? <Square size={17} /> : <Volume2 size={20} />}{t(speaking ? 'Stop' : 'Listen')}
     </button>
-    {failed && <small role="status">Voice unavailable on this device.</small>}
+    {failed && <small role="status">{t("Voice unavailable on this device.")}</small>}
   </>
 }

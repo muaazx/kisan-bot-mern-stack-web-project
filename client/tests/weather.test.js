@@ -44,8 +44,9 @@ test('weather card renders grades, zero readings, source and a graceful missing 
     const live = render({ cached: false, airQuality: { aqi: 55, category: 'Moderate' },
       pollen: { tree: 0, grass: null }, alertSource: 'fallback' })
     assert.match(live, /Live/)
-    assert.match(live, /Universal AQI 55/)
-    assert.match(live, /tree 0\/5/)
+    const text = live.replace(/<[^>]*>/g, '')
+    assert.match(text, /Universal AQI 55/)
+    assert.match(text, /tree 0\/5/)
     assert.doesNotMatch(live, /grass|AI Farm Alerts/)
   } finally {
     await vite.close()
