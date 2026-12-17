@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
 import { act, createElement } from 'react'
 import { createServer } from 'vite'
@@ -376,7 +377,28 @@ test('desktop sidebar keeps five visible choices, one current page and one headi
     assert.equal(window.document.querySelectorAll('h1').length, 1)
     assert.equal(get('main .page-heading h1').textContent, title)
     assert.equal(get('h1').closest('[hidden]'), null)
+    assert.equal(Boolean(get('.site-footer')), id !== 'chat')
+    assert.ok(get('.theme-toggle'))
   }
+})
+
+test('long conversations contain screen-reader labels within the scrollable thread', async t => {
+  const messages = Array.from({ length: 48 }, (_, sequence) => ({
+    sequence, role: sequence % 2 ? 'assistant' : 'user', text: 'Wheat irrigation advice',
+  }))
+  const { window, click, get } = await mount(t, true, url => Response.json(
+    url.includes('/chat/') ? { messages } : { rates: [], schemes: [], meta: {} },
+  ))
+  const style = window.document.createElement('style')
+  style.textContent = readFileSync(new URL('../src/features/chat/chat.css', import.meta.url), 'utf8')
+  window.document.head.append(style)
+  await click('#chat')
+  const thread = get('.chat-log')
+  assert.equal(thread.querySelectorAll('.bubble .sr-only').length, messages.length)
+  const css = window.getComputedStyle(thread)
+  assert.equal(css.position, 'relative')
+  assert.equal(css.overflowY, 'auto')
+  assert.equal(parseFloat(css.minHeight), 0)
 })
 
 test('mobile drawer locks the workspace, traps focus, closes four ways and handles Urdu navigation', async t => {

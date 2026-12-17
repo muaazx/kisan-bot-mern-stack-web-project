@@ -152,13 +152,13 @@ function Shell() {
           </div>}
         </section>
       </main>
-      <footer className="site-footer">
+      {selected !== 'chat' && <footer className="site-footer">
         <div className="wrap">
           <nav aria-label={t("Quick links")}>{sections.slice(1).map(({ id, title }) =>
             <button key={id} onClick={() => select(id)}>{t(title)}</button>)}</nav>
           <small>© {new Date().getFullYear()} {t("AgriSol")} · {t("KisanBot")}</small>
         </div>
-      </footer>
+      </footer>}
       <ThemeToggle />
     </div>
   </>

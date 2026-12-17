@@ -100,6 +100,8 @@
     font-size: .88rem; color: var(--forest-muted); font-weight: 600; }
   .menu-toggle, .menu-close { color: var(--on-forest); margin-inline-start: auto; }
   .workspace { min-height: calc(100vh - var(--top-bar)); min-height: calc(100dvh - var(--top-bar)); }
+  /* The keyboard can shrink the visible chat below the layout viewport. */
+  .workspace[data-page="chat"] { min-height: 0; }
   .backdrop { position: fixed; z-index: 40; inset: 0; background: var(--scrim); backdrop-filter: blur(3px); }
   .sidebar {
     width: min(300px, 85vw); visibility: hidden; transform: translateX(-100%); gap: 16px;

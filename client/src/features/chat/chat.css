@@ -1,9 +1,12 @@
 .chat-panel {
   --chat-height: 100vh;
   display: flex; flex-direction: column;
-  height: calc(var(--visible-height, var(--chat-height)) - var(--top-bar) - var(--page-top));
+  height: calc(var(--chat-height) - var(--top-bar) - var(--page-top));
 }
 @supports (height: 100dvh) { .chat-panel { --chat-height: 100dvh; } }
+@media (max-width: 959px) {
+  .chat-panel { height: calc(min(var(--visible-height, var(--chat-height)), var(--chat-height)) - var(--top-bar) - var(--page-top)); }
+}
 .chat-panel .page-heading { margin-bottom: 16px; flex: none; }
 .chat-heading, .chat-weather, .voice-bubble, .chat-busy, .record-time, .preview {
   display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
@@ -19,7 +22,9 @@
 .clear:hover:enabled { border-color: var(--danger-text); }
 .chat-log, .chat-dock { width: min(100%, 900px); margin-inline: auto; }
 .chat-log {
-  flex: 1; min-height: 92px; overflow-y: auto; padding: 14px 6px; display: flex; flex-direction: column;
+  /* Keep absolutely positioned speaker labels inside this scroll container. */
+  position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain;
+  padding: 14px 6px; display: flex; flex-direction: column;
   gap: 18px; scrollbar-width: thin; scroll-padding-block: 16px;
 }
 .chat-log > * { flex: none; }
