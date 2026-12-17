@@ -14,7 +14,7 @@ A mobile-first agricultural assistant for checking local conditions, comparing s
 | Govt Schemes | Search Punjab programmes, listen to short benefits and prepare a Roman Urdu question for KisanBot. |
 | KisanBot | Send text, a voice note up to 15 seconds, or a compressed crop photo. Listen to the reply or clear chat history. |
 
-No NDVI scores, satellite imagery, vegetation charts, polygon drawing, complex dashboards or account system. Daily forecasts and official public warnings are optional extensions. AI advice is labelled separately from official information.
+One owner signs in to access all five tools. There is no registration. NDVI scores, satellite imagery, vegetation charts, polygon drawing and complex dashboards remain excluded. AI advice is labelled separately from official information.
 
 ## Repository map
 
@@ -36,7 +36,7 @@ No NDVI scores, satellite imagery, vegetation charts, polygon drawing, complex d
     ├── .env.example
     ├── src/
     │   ├── components/
-    │   ├── features/           home/, weather/, rates/, chat/, schemes/
+    │   ├── features/           auth/, home/, weather/, rates/, chat/, schemes/
     │   ├── lib/                HTTP and browser media helpers
     │   └── styles/
     └── tests/
@@ -60,6 +60,7 @@ Use [server/.env.example](server/.env.example) for backend settings and [client/
 | --- | --- |
 | `NODE_ENV`, `PORT`, `CLIENT_URL` | Development server on port 5000. Comma-separated exact browser origins, with older `CLIENT_ORIGIN` supported when `CLIENT_URL` is unset. |
 | `MONGODB_URI`, `SESSION_SECRET` | Standalone MongoDB and Atlas support the single-document updates and bulk upserts. Set a random secret of at least 32 bytes for production cookies. Development generates a temporary secret if omitted. |
+| `OWNER_USERNAME`, `OWNER_PASSWORD` | Local seed inputs only. Remove both after setup. |
 | `MONGODB_ATLAS_SRV_ONLY` | Default false. Set true for Atlas when TXT lookups time out but SRV discovery works. Uses dynamic Atlas seeds, TLS and the admin authentication database. Standalone connections are unaffected. |
 | `GOOGLE_MAPS_API_KEY`, `WEATHER_CACHE_TTL_MINUTES` | Enable Geocoding and Weather and optionally Air Quality and Pollen. Restrict the key to enabled services. Cache for 30–60 minutes, default 45. |
 | `GEMINI_API_KEY`, `GEMINI_API_KEY_2`, `GEMINI_MODEL`, `GEMINI_FALLBACK_MODELS`, `GEMINI_KEY_COOLDOWN_SECONDS` | Native Gemini with an optional backup key, ordered model IDs and a default 60-second cooldown per model and key pair. |
@@ -69,7 +70,7 @@ Use [server/.env.example](server/.env.example) for backend settings and [client/
 | `SCHEMES_CRON` | Punjab schemes refresh at 07:00 Asia/Karachi, independently of rates. Test mode suppresses automatic jobs. |
 | `SCRAPER_ENABLED`, `SCRAPER_CRON`, `SCRAPER_TIMEZONE` | When enabled, seed an empty database on startup and refresh daily at 06:00 Asia/Karachi. Set false to disable automatic requests. Test mode always suppresses them. |
 
-The client reads `VITE_API_BASE_URL`. Leave it empty locally to proxy `/api` to Express on port 5000. In production, use the public HTTPS API origin. A trailing `/api` also works. Health updates every 30 seconds. Set `VITE_ENABLE_SPEECH_SYNTHESIS=false` to hide Listen. Microphone access needs localhost or HTTPS. The local chat UUID grants access to stored messages. Clear Chat on shared devices.
+Leave `VITE_API_BASE_URL` empty locally to proxy `/api` to Express on port 5000. Production always uses same-origin requests. Health updates every 30 seconds after login. Set `VITE_ENABLE_SPEECH_SYNTHESIS=false` to hide Listen. Microphone access needs localhost or HTTPS. Signing out removes the local chat identifier and preserves language and theme. Use Clear Chat before signing out to delete the stored conversation too.
 
 Listen uses browser speech first. If Urdu speech is missing or fails, the selected scheme text or assistant reply goes through Express to Gemini for audio. This uses the existing Gemini keys and quota, with no additional environment variables. Repeat requests can reuse server audio for 30 minutes. If the browser blocks playback, tap Play audio once more.
 
@@ -85,9 +86,19 @@ npm --prefix server ci
 npm --prefix client ci
 ```
 
-3. Check `server/.env`. Use the local `MONGODB_URI` or replace it with the Atlas URI. Set the server API keys and model for live results. The original credentials file and local environment files are ignored. Never copy server keys to Vite.
+3. Check `server/.env`. Choose the intended `MONGODB_URI` with database `agrisol` and set the server API keys and model. Before first use, follow the owner setup below. Never copy server keys to Vite.
 4. Run `npm --prefix server run dev` and `npm --prefix client run dev` in separate terminals. Open <http://localhost:5173> and check `Invoke-RestMethod http://localhost:5000/api/health`. A connected database returns 200 with uptime in seconds. An unavailable database returns 503 while Express keeps retrying. Use `localhost` consistently for cookies.
 5. Run `npm --prefix server test`, `npm --prefix client test` and `npm --prefix client run build`. The automated foundation tests do not require a database or provider credentials. Vite uses the WebAssembly builds of Rollup and esbuild for compatibility with Windows Application Control.
+
+## One-time owner setup
+
+Use the same database as the API. For Atlas, allow your current IP temporarily and verify the connection selects `agrisol`. In the ignored `server/.env`, set `OWNER_USERNAME` (3–80 characters without spaces) and `OWNER_PASSWORD` (use a password manager, at least 14 characters with letters and digits or symbols, at most 72 UTF-8 bytes). Quote values containing a hash sign. From the repository root run
+
+```powershell
+node server/scripts/seedOwner.js
+```
+
+Remove the two seed inputs after success. Keep the password in your password manager. Running this command again replaces the one owner's credentials and revokes existing owner sessions. Never run it as a build or start command.
 
 ## Live integration checks
 
@@ -116,9 +127,9 @@ Connect the repository to a [Node web service](https://render.com/docs/web-servi
 
 ### 3. Vercel client
 
-Import the same repository, choose `client` as root, select [Vite](https://vercel.com/docs/frameworks/frontend/vite), build with `npm run build` and publish `dist`. Set `VITE_API_BASE_URL` to the Render HTTPS origin, for example `https://your-api.onrender.com`. The browser can read every `VITE_` value. The [SPA rewrite](client/vercel.json) serves the SPA on reload. Rebuild after changing the API URL.
+Import the same repository, choose `client` as root, select [Vite](https://vercel.com/docs/frameworks/frontend/vite), build with `npm run build` and publish `dist`. Remove `VITE_API_BASE_URL` and redeploy. The [API rewrite](client/vercel.json) proxies `/api` to Render before the SPA fallback so the browser uses first-party cookies. Update the rewrite if the Render host changes. Never put owner credentials or session secrets on Vercel.
 
-Confirm the actual client domain is allowed in Render, then check Online, weather search, saved rates, chat history and scheme cards from the HTTPS site. Verify microphone and location permissions on a phone. If the API and client use unrelated domains, browser cookie restrictions can affect weather session continuity. IP limits still apply.
+Confirm the actual client domain is allowed in Render. Check that `/api/health` is public, `/api/rates` returns 401 before login, and sign-in survives a reload. After signing out, check the browser Back button and confirm rates again return 401.
 
 ### Photography
 

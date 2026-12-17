@@ -21,12 +21,12 @@ test('mandi averages use matching 40 kg observations only', () => {
   assert.ok(commodityAverages([]).every(p => p.average === null))
 })
 
-async function mount(t, reduced = false, reply, language, { mobile = false, theme } = {}) {
+async function mount(t, reduced = false, reply, language, { mobile = false, theme, auth, path = '/' } = {}) {
   const vite = await createServer({
     server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true },
   })
   const { default: App } = await vite.ssrLoadModule('/src/App.jsx')
-  const dom = new JSDOM('<div id="app"></div>', { url: 'http://localhost:5173' })
+  const dom = new JSDOM('<div id="app"></div>', { url: 'http://localhost:5173' + path })
   const { window } = dom
   const { document } = window
   if (language) window.localStorage.setItem('agrisol_lang', language)
@@ -51,7 +51,10 @@ async function mount(t, reduced = false, reply, language, { mobile = false, them
     await vite.close()
   })
   const meta = { totalCount: 1, source: 'Mandi' }
+  const requests = []
   t.mock.method(globalThis, 'fetch', async (url, options) => {
+    requests.push({ url, credentials: options.credentials })
+    if (url.includes('/auth/')) return auth ? auth(url, options) : Response.json({ authenticated: true })
     if (url.includes('/health')) return Response.json({ database: 'connected', uptime: 1 })
     if (reply) return reply(url, options)
     if (url.includes('/rates')) return Response.json({ meta, rates: [
@@ -68,9 +71,147 @@ async function mount(t, reduced = false, reply, language, { mobile = false, them
   const get = selector => document.querySelector(selector)
   const click = selector => act(async () => get(selector).click())
   const tick = ms => act(async () => t.mock.timers.tick(ms))
-  const remount = () => act(async () => root.render(createElement(App, { key: 'remounted' })))
-  return { get, click, tick, window, remount }
+  let revision = 0
+  const remount = () => act(async () => root.render(createElement(App, { key: ++revision })))
+  return { get, click, tick, window, remount, requests }
 }
+
+const guest = () => Response.json({ authenticated: false }, { status: 401 })
+const active = () => Response.json({ authenticated: true })
+
+function locked(get) {
+  assert.equal(get('.sidebar, .mobile-bar, .workspace, .hero, footer, [role=tab], .backdrop'), null)
+  assert.ok(get('.login-card'))
+}
+
+async function submit({ get, click, window }) {
+  get('#username').value = window.crypto.randomUUID()
+  get('#password').value = window.crypto.randomUUID()
+  await click('[type=submit]')
+}
+
+test('deep links and hashes make only a credentialed session check and render only login', async t => {
+  const { get, window, requests, remount } = await mount(t, false, null, null,
+    { mobile: true, auth: guest, path: '/weather#rates' })
+  for (const path of ['/rates', '/kisanbot', '/schemes', '/#rates']) {
+    locked(get)
+    window.history.pushState(null, '', path)
+    await remount()
+  }
+  locked(get)
+  assert.equal(window.location.pathname + window.location.hash, '/')
+  assert.equal(requests.length, 5)
+  for (const request of requests) assert.deepEqual(request, { url: '/api/auth/me', credentials: 'include' })
+  assert.equal(get('#username').autocomplete, 'username')
+  assert.equal(get('#password').autocomplete, 'current-password')
+})
+
+test('login supports RTL, both themes, password visibility and localized failures', async t => {
+  let status = 401
+  const fixture = await mount(t, true, null, null, { auth: () => {
+    if (!status) throw new Error()
+    return Response.json({}, { status })
+  } })
+  const { get, click, window } = fixture
+  assert.equal(get('h1').textContent, 'Welcome back')
+  assert.equal(get('html').dataset.theme, 'light')
+  await click('[aria-label="Show password"]')
+  assert.equal(get('#password').type, 'text')
+  await submit(fixture)
+  assert.equal(get('#password').type, 'password')
+  assert.equal(get('[role=alert]').textContent, 'Invalid username or password.')
+  await click('.language-switch [lang=ur]')
+  await click('.theme-toggle')
+  assert.equal(get('html').dataset.theme, 'dark')
+  assert.equal(get('html').dir, 'rtl')
+  assert.equal(get('h1').textContent, 'خوش آمدید')
+  assert.match(get('[role=alert]').textContent, /غلط/)
+  status = 429
+  await submit(fixture)
+  assert.match(get('[role=alert]').textContent, /۱۵ منٹ/)
+  status = 0
+  await submit(fixture)
+  assert.match(get('[role=alert]').textContent, /انٹرنیٹ/)
+  assert.equal(window.localStorage.getItem('agrisol_lang'), 'ur')
+  locked(get)
+})
+
+test('only a confirmed session unlocks tabs, and sign out clears workspace even before the server responds', async t => {
+  const confirmation = Promise.withResolvers()
+  const logout = Promise.withResolvers()
+  let signedIn = false
+  const fixture = await mount(t, true, null, 'ur', { theme: 'dark', auth(url, options) {
+    if (url.endsWith('/login')) {
+      signedIn = options.method === 'POST' && !!JSON.parse(options.body).password
+      return active()
+    }
+    if (url.endsWith('/logout')) return logout.promise
+    return signedIn ? confirmation.promise : guest()
+  } })
+  const { get, click, window, requests } = fixture
+  await submit(fixture)
+  locked(get)
+  assert.deepEqual(requests.map(r => r.url), ['/api/auth/me', '/api/auth/login', '/api/auth/me'])
+  await act(async () => confirmation.resolve(active()))
+  assert.equal(window.document.querySelectorAll('.sidebar [role=tab]').length, 5)
+  await click('#chat')
+  assert.ok(window.localStorage.getItem('agrisol.chat.session'))
+  assert.equal(get('.sign-out').textContent, 'لاگ آؤٹ')
+  await click('.sign-out')
+  locked(get)
+  assert.equal(window.localStorage.getItem('agrisol.chat.session'), null)
+  assert.equal(requests.at(-1).url, '/api/auth/logout')
+  await act(async () => logout.resolve(Response.json({ authenticated: false })))
+  assert.deepEqual(Object.keys(window.localStorage).sort(), ['agrisol_lang', 'agrisol_theme'])
+  assert.equal(get('html').dir, 'rtl')
+  assert.equal(get('html').dataset.theme, 'dark')
+  assert.ok(requests.every(r => r.credentials === 'include'))
+  locked(get)
+})
+
+test('an offline sign out stays locked and retries on reload before checking the session', async t => {
+  let offline = true
+  const { click, get, remount, requests } = await mount(t, true, null, null, { auth(url) {
+    if (!url.endsWith('/logout')) return active()
+    if (offline) throw new Error()
+    return Response.json({ authenticated: false })
+  } })
+  await click('.sign-out')
+  locked(get)
+  assert.match(get('[role=alert]').textContent, /not confirmed/)
+  offline = false
+  await remount()
+  locked(get)
+  assert.equal(requests.at(-1).url, '/api/auth/logout')
+  assert.ok(get('#username'))
+})
+
+test('a protected 401 clears private storage, drops the mobile shell and preserves preferences', async t => {
+  const { get, click, window } = await mount(t, true, url => url.includes('/chat/') ? guest()
+    : Response.json({ meta: {}, rates: [], schemes: [] }), 'en', { mobile: true })
+  await click('.menu-toggle')
+  assert.equal(get('[role=dialog] .sign-out').textContent, 'Sign Out')
+  window.sessionStorage.setItem('agrisol.weather', 'stale')
+  await click('#chat')
+  locked(get)
+  assert.match(get('[role=alert]').textContent, /expired/)
+  assert.equal(window.sessionStorage.length, 0)
+  assert.deepEqual(Object.keys(window.localStorage).sort(), ['agrisol_lang', 'agrisol_theme'])
+})
+
+test('back-forward cache restores a locked page until a fresh session check succeeds', async t => {
+  let valid = true
+  const { get, window } = await mount(t, true, null, null, { auth: () => valid ? active() : guest() })
+  assert.ok(get('.sidebar'))
+  const restore = type => act(async () => {
+    window.dispatchEvent(new window.PageTransitionEvent(type, { persisted: true }))
+  })
+  await restore('pagehide')
+  assert.equal(get('.sidebar'), null)
+  valid = false
+  await restore('pageshow')
+  locked(get)
+})
 
 test('EN and Urdu switch all five tabs, keep translated prices legible and preserve the session', async t => {
   const { window, get, click } = await mount(t, true)
@@ -421,7 +562,7 @@ test('mobile drawer locks the workspace, traps focus, closes four ways and handl
     assert.ok(document.activeElement.matches('.menu-close'))
     get('.sidebar .brand').focus()
     await key('Tab', true)
-    assert.ok(document.activeElement.matches('.sidebar .ask'))
+    assert.ok(document.activeElement.matches('.sidebar .sign-out'))
     if (dismiss === '#chat') await click('.language-switch [lang=ur]')
     if (dismiss === 'Escape') await key('Escape')
     else await click(dismiss)

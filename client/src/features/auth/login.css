@@ -1,0 +1,64 @@
+.login-page {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding-block: calc(28px + env(safe-area-inset-top)) calc(86px + env(safe-area-inset-bottom));
+  padding-inline: max(16px, var(--safe-start)) max(16px, var(--safe-end));
+  background: radial-gradient(ellipse at 50% 0, var(--accent-soft-bg), transparent 75%);
+}
+.login-card {
+  width: min(100%, 440px);
+  --inset: clamp(20px, 5vw, 36px);
+  box-shadow: var(--elevation);
+}
+.login-brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  background: var(--sidebar-bg);
+  color: var(--on-forest);
+  border-radius: var(--radius) var(--radius) 0 0;
+  padding: 20px var(--inset);
+}
+.login-brand :focus-visible { outline-color: var(--harvest); }
+.login-card form { display: grid; gap: 20px; padding: var(--inset); }
+.login-card h1 { font-size: 1.85rem; margin-bottom: 4px; }
+.login-card p { color: var(--text-secondary); font-size: .95rem; }
+.login-card label { display: block; font-weight: 700; margin-bottom: 6px; font-size: .94rem; }
+.login-input {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-inline: 14px 4px;
+  min-height: 52px;
+  color: var(--text-secondary);
+  border-radius: 12px;
+  border: 1px solid var(--control-edge);
+  background-color: var(--surface-input);
+}
+.login-input:focus-within { outline: 2px solid var(--accent-price); outline-offset: 2px; }
+.login-input input {
+  width: 100%;
+  min-height: 48px;
+  padding-block: 8px;
+  font-size: max(1rem, 16px);
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text-primary);
+}
+.login-card .primary { min-height: 50px; border-radius: 12px; margin-top: 4px; font-size: 1rem; }
+.login-card .login-error {
+  padding: 10px 14px;
+  border-radius: 10px;
+  color: var(--danger-text);
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+}
+[dir=rtl] .login-card .lucide-log-in { transform: scaleX(-1); }
+@media (min-width: 600px) {
+  .login-page { padding-block-start: calc(86px + env(safe-area-inset-top)); }
+}

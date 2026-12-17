@@ -45,6 +45,9 @@
 .switcher button[aria-current] svg { color: var(--forest-highlight); }
 .utilities { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--sidebar-border); flex-wrap: wrap; justify-content: space-between; gap: 12px 4px; }
 .ask { width: 100%; border-radius: 13px; background-color: var(--forest-highlight); color: var(--forest-ink); }
+.sign-out { width: 100%; border-radius: 13px; color: var(--on-forest); }
+.sign-out:hover { background: var(--sidebar-border); }
+[dir=rtl] .sign-out svg { transform: scaleX(-1); }
 .ask:hover, .language-switch button[aria-pressed=true] { background-color: var(--on-forest); color: var(--forest-ink); }
 .language-switch { border: 1px solid var(--glass-edge); border-radius: var(--pill); padding: 2px; }
 .language-switch button { border-radius: var(--pill); font-weight: 700; font-size: .84rem; }

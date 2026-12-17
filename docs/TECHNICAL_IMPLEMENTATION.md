@@ -42,6 +42,10 @@ Serialize writes and clears for each session in the Express process. Stage two i
 
 ## 2. Express request lifecycle
 
+The [owner seed](../server/scripts/seedOwner.js) hashes with bcryptjs at cost 12. Unique username and role indexes in `agrisol.users` enforce one owner. Only health runs before [session middleware](../server/middleware/requireAuth.js), apart from headers, logging and preflight. The [auth router](../server/routes/auth.js) regenerates the session ID on login and explicitly saves before responding. All subsequent API routes require the owner session before body parsing.
+
+The [Express session](https://expressjs.com/en/resources/middleware/session/) store uses connect-mongo with the existing Mongoose client and `agrisol.sessions`. The signed `agrisol.sid` cookie has a seven-day lifetime, HttpOnly, SameSite=Lax, root path and Secure in production. The separate anonymous weather cookie cannot grant access. Tests inject an isolated memory store and generated credentials.
+
 1. Validate the active environment settings at startup. Start Express and connect Mongoose with retries. Readiness stays degraded until MongoDB responds to a ping. Check indexes before using feature collections. Bind unconfigured integrations to explicit unavailable responses. Do not start jobs if MongoDB is unavailable.
 2. Set request ID, security headers, `Cache-Control: no-store` and redacted access logs. Trust only configured proxy hops. Allow credentialed CORS for the exact client origin, expose rate headers and answer preflight before consuming limits. Reject disallowed browser origins on writes.
 3. Apply IP and session limits to weather. Use a signed `agrisol_sid` cookie with `HttpOnly`, `SameSite=Lax`, `Path=/api` and production `Secure`. Manual rates refresh has its own IP-based [limit](API_CONTRACT.md#rate-limits).

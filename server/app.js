@@ -9,8 +9,10 @@ import { ttsRoutes } from './routes/ttsRoutes.js'
 import { schemesRoutes } from './routes/schemesRoutes.js'
 import { handleError, notFound, sendError } from './middleware/errors.js'
 import { requestLogger } from './middleware/requestLogger.js'
+import { authRoutes } from './routes/auth.js'
+import { ownerSession, requireAuth } from './middleware/requireAuth.js'
 
-export function createApp(config, checkDatabase = databaseStatus, lookupWeather, speak) {
+export function createApp(config, checkDatabase = databaseStatus, lookupWeather, speak, auth = {}) {
   const app = express()
   const origins = config.origins ?? [config.origin]
   app.set('trust proxy', 1)
@@ -33,8 +35,12 @@ export function createApp(config, checkDatabase = databaseStatus, lookupWeather,
     allowedHeaders: ['Content-Type', 'Authorization'],
     exposedHeaders: ['X-Request-Id', 'RateLimit', 'RateLimit-Policy', 'Retry-After'],
   }))
-  app.use(express.json({ limit: '16kb' }))
   app.use('/api', healthRoutes(config, checkDatabase))
+  const session = ownerSession(config, auth)
+  app.use('/api/auth', authRoutes(config, session, auth.findOwner))
+  // Default deny before parsing JSON, reading uploads or dispatching any data route.
+  app.use('/api', requireAuth(session))
+  app.use(express.json({ limit: '16kb' }))
   app.use('/api', weatherRoutes(config, lookupWeather))
   app.use('/api/rates', ratesRoutes())
   app.use('/api/chat', chatRoutes(config))

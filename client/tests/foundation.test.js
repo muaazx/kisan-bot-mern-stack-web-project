@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
 import { readHealth } from '../src/lib/health.js'
 
-test('shell exposes five tabs, a health indicator and a weather empty state', async () => {
+test('initial markup exposes only the session check', async () => {
   const vite = await createServer({
     server: { middlewareMode: true, hmr: false, watch: null },
     optimizeDeps: { noDiscovery: true },
@@ -13,16 +13,8 @@ test('shell exposes five tabs, a health indicator and a weather empty state', as
   try {
     const { default: App } = await vite.ssrLoadModule('/src/App.jsx')
     const html = renderToStaticMarkup(createElement(App))
-    assert.equal(html.match(/role="tab"/g).length, 5)
-    assert.match(html, /Home/)
-    assert.match(html, /Govt Schemes/)
-    assert.equal(html.match(/aria-selected="true"/g).length, 1)
-    assert.match(html, /Weather &amp; Alerts/)
-    assert.match(html, /Crop Rates/)
-    assert.match(html, /KisanBot/)
-    assert.match(html, /Checking status/)
-    assert.match(html, /Check your local weather/)
-    assert.match(html, /Use My Location/)
+    assert.match(html, /Checking session/)
+    assert.doesNotMatch(html, /sidebar|role="tab"|hero|Checking status|footer|input|KisanBot/)
   } finally {
     await vite.close()
   }

@@ -1,7 +1,9 @@
 import { LanguageProvider, useLanguage } from './i18n/LanguageContext.jsx'
 import { ThemeProvider, ThemeToggle } from './context/ThemeContext.jsx'
 import { useEffect, useRef, useState } from 'react'
-import { House, CloudSun, ChartNoAxesCombined, MessagesSquare, Landmark, Leaf, Menu, X, Sparkles } from 'lucide-react'
+import { House, CloudSun, ChartNoAxesCombined, MessagesSquare, Landmark, Leaf, Menu, X, Sparkles, LogOut } from 'lucide-react'
+import LoginPage from './features/auth/LoginPage.jsx'
+import { useOwnerSession } from './features/auth/useOwnerSession.js'
 import SystemStatus from './components/SystemStatus.jsx'
 import HomePanel from './features/home/HomePanel.jsx'
 import WeatherPanel from './features/weather/WeatherPanel.jsx'
@@ -33,7 +35,15 @@ function LanguageSwitch() {
 }
 
 export default function App() {
-  return <LanguageProvider><ThemeProvider><Shell /></ThemeProvider></LanguageProvider>
+  return <LanguageProvider><ThemeProvider><AuthGate /></ThemeProvider></LanguageProvider>
+}
+
+function AuthGate() {
+  const { t } = useLanguage()
+  const auth = useOwnerSession()
+  if (auth.state === 'checking') return <main className="login-page" role="status">{t('Checking session…')}</main>
+  if (auth.state !== 'active') return <LoginPage auth={auth}><LanguageSwitch /></LoginPage>
+  return <Shell signOut={auth.signOut} />
 }
 
 const narrow = '(max-width: 959px)'
@@ -79,7 +89,7 @@ function useDrawer() {
   return { mobile, open, setOpen, trigger, close }
 }
 
-function Shell() {
+function Shell({ signOut }) {
   const { t, isUrdu } = useLanguage()
   const [selected, setSelected] = useState('home')
   const [weather, setWeather] = useState(null)
@@ -138,6 +148,7 @@ function Shell() {
         <SystemStatus />
         <LanguageSwitch />
         <button className="btn ask" onClick={() => select('chat')}><Sparkles size={18} />{t('Ask KisanBot')}</button>
+        <button className="btn sign-out" onClick={signOut}><LogOut size={18} />{t('Sign Out')}</button>
       </div>
     </aside>
     <div className="workspace" data-page={selected} inert={open}>

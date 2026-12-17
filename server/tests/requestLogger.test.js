@@ -4,11 +4,12 @@ import { once } from 'node:events'
 import { randomUUID } from 'node:crypto'
 import { request } from 'node:http'
 import { createApp } from '../app.js'
+import { testAuth, ownerCookie } from './helpers/auth.js'
 import { validateEnv } from '../config/env.js'
 
 async function serve(t, checkDatabase = async () => 'connected', lookupWeather) {
   const config = validateEnv({ NODE_ENV: 'production', SESSION_SECRET: randomUUID() })
-  const app = createApp(config, checkDatabase, lookupWeather)
+  const app = createApp(config, checkDatabase, lookupWeather, undefined, testAuth())
   const stdout = [], stderr = []
   t.mock.method(console, 'log', (...args) => stdout.push(args.join(' ')))
   t.mock.method(console, 'error', (...args) => stderr.push(args.join(' ')))
@@ -44,7 +45,10 @@ test('GET and HEAD health checks emit one line each with the server request ID a
 
 test('logs omit prompts, uploads, query strings, headers, session IDs and unknown paths', async t => {
   const { base, stdout, stderr } = await serve(t, undefined, async () => ({ cached: true }))
-  const headers = { Authorization: 'Bearer private-token', Cookie: 'key=private-cookie' }
+  const headers = { Authorization: 'Bearer private-token', Cookie: 'key=private-cookie; ' + await ownerCookie(base) }
+  // Session-store callbacks can delay the server's finish event past fetch().
+  await t.waitFor(() => assert.equal(stdout.length, 1), { interval: 5 })
+  stdout.length = 0
   const body = new FormData()
   body.append('image', new Blob(['private-pixels'], { type: 'image/jpeg' }), 'private.jpg')
   body.append('caption', 'private-caption')
@@ -65,8 +69,10 @@ test('logs omit prompts, uploads, query strings, headers, session IDs and unknow
       body: '{private-malformed' }, 400, '/api/chat/text'],
   ]
   for (const [path, options, status, label] of cases) {
+    const count = stdout.length
     const res = await fetch(base + path, { ...options, headers: { ...headers, ...options.headers } })
     assert.equal(res.status, status)
+    await t.waitFor(() => assert.equal(stdout.length, count + 1), { interval: 5 })
     const log = JSON.parse(stdout.at(-1))
     assert.equal(log.path, label)
     assert.equal(log.statusCode, status)

@@ -6,7 +6,10 @@ The local API starts at `http://localhost:5000/api`. Responses use UTF-8 JSON ex
 
 | Method | Path | Purpose | Success |
 | --- | --- | --- | --- |
-| GET | `/api/health` | API uptime and MongoDB readiness | 200 or 503 |
+| GET / HEAD | `/api/health` | Public uptime and MongoDB readiness | 200 or 503 |
+| POST | `/api/auth/login` | JSON with string `username` and `password` | 200 |
+| GET | `/api/auth/me` | Confirm the owner session | 200 or 401 |
+| POST | `/api/auth/logout` | Destroy session and clear cookie | 200 |
 | GET | `/api/weather` | Text or GPS search with environmental data and farm alerts | 200 |
 | GET | `/api/weather/suggest` | Predict Pakistani locations while typing | 200 |
 | GET | `/api/rates` | Read saved market rates | 200 |
@@ -17,11 +20,17 @@ The local API starts at `http://localhost:5000/api`. Responses use UTF-8 JSON ex
 | GET | `/api/schemes` | Browse the saved Punjab schemes | 200 |
 | POST | `/api/schemes/refresh` | Refresh ongoing schemes | 200 |
 
+## Owner session
+
+Only health and the three auth operations above are public. Every other API operation requires the signed HttpOnly `agrisol.sid` cookie. Missing or expired authentication returns 401 with `authenticated: false` and `error.code: AUTH_REQUIRED`. Browser clients use same-origin `/api` with credentials included. Confirm `GET /api/auth/me` before mounting any tools, including after login.
+
+Login and session confirmation return `{ authenticated: true, username }`. Invalid credentials return the same 401 body with `error.code: INVALID_CREDENTIALS` for unknown usernames and incorrect passwords. Logout returns `{ authenticated: false }`. Authentication log entries contain only method, fixed route label, status and elapsed milliseconds.
+
 ## Conventions
 
 - JSON writes use `Content-Type: application/json`. Allow the browser to set multipart boundaries. Query integers use positive decimal strings. Dates are UTC ISO strings.
 - Health and weather use a signed anonymous cookie. Chat uses a separate browser-generated session ID. Keep this private, including in access logs.
-- CORS preflight `OPTIONS` returns 204 with allowed origin, credentials, methods and headers. Allowed request headers include `Content-Type` and `Authorization`. Expose `X-Request-Id`, `RateLimit`, `RateLimit-Policy` and `Retry-After`. There is no public operator login.
+- CORS preflight `OPTIONS` returns 204 with allowed origin, credentials, methods and headers. Allowed request headers include `Content-Type` and `Authorization`. Expose `X-Request-Id`, `RateLimit`, `RateLimit-Policy` and `Retry-After`.
 
 ## Rate limits
 
@@ -30,6 +39,7 @@ Use `express-rate-limit` with independent fixed windows, draft-7 standard header
 | Route | Per IP | Per anonymous session | Additional protection |
 | --- | --- | --- | --- |
 | GET health | 60 / 60 s | — | No external calls |
+| POST auth/login | 5 / 15 min | — | 429 with Retry-After, including for further valid attempts |
 | GET weather | 20 / 60 s | 10 / 60 s | Project budget on alert generation only |
 | GET weather/suggest | 60 / 60 s | — | Independent of weather searches, no Gemini calls |
 | GET rates | — | — | MongoDB reads only |

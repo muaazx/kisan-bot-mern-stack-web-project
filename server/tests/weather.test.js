@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { createApp } from '../app.js'
+import { testAuth, ownerCookie } from './helpers/auth.js'
 import { validateEnv } from '../config/env.js'
 import WeatherCache from '../models/WeatherCache.js'
 import { createWeatherService, createSuggestionService } from '../services/weatherService.js'
@@ -189,13 +190,14 @@ test('invalid or mixed parameters fail before any external request', async () =>
 
 test('weather route enforces session limits and returns retry headers', async t => {
   const s = setup()
-  const server = createApp(config, undefined, s.lookup).listen(0, '127.0.0.1')
+  const server = createApp(config, undefined, s.lookup, undefined, testAuth()).listen(0, '127.0.0.1')
   await once(server, 'listening')
   t.after(() => server.close())
   const url = 'http://127.0.0.1:' + server.address().port + '/api/weather?q=Islamabad'
-  const first = await fetch(url)
+  const Cookie = await ownerCookie(url)
+  const first = await fetch(url, { headers: { Cookie } })
   assert.equal(first.status, 200)
-  const headers = { Cookie: first.headers.get('set-cookie').split(';')[0] }
+  const headers = { Cookie: Cookie + '; ' + first.headers.get('set-cookie').split(';')[0] }
   for (let i = 1; i < 10; i++) assert.equal((await fetch(url, { headers })).status, 200)
   const blocked = await fetch(url, { headers })
   assert.equal(blocked.status, 429)
@@ -250,16 +252,18 @@ test('denied, empty or offline Places uses local names and backs off after denia
 })
 
 test('suggestions reject malformed queries and have an independent IP limit', async t => {
-  const server = createApp(validateEnv({ NODE_ENV: 'test' }), undefined, async () => ({ cached: true })).listen(0, '127.0.0.1')
+  const server = createApp(validateEnv({ NODE_ENV: 'test' }), undefined, async () => ({ cached: true }), undefined, testAuth()).listen(0, '127.0.0.1')
   await once(server, 'listening')
   t.after(() => server.close())
   const weather = 'http://127.0.0.1:' + server.address().port + '/api/weather'
   const base = weather + '/suggest?'
+  const Cookie = await ownerCookie(base)
+  const get = url => fetch(url, { headers: { Cookie } })
   const invalid = ['', 'q=M', 'q=Mu&q=La', 'q=La&other=x', 'lat=1&lng=2', 'q=' + 'x'.repeat(121)]
-  for (const query of invalid) assert.equal((await fetch(base + query)).status, 400)
-  for (let i = invalid.length; i < 60; i++) assert.equal((await fetch(base + 'q=Mul')).status, 200)
-  const res = await fetch(base + 'q=Mul')
+  for (const query of invalid) assert.equal((await get(base + query)).status, 400)
+  for (let i = invalid.length; i < 60; i++) assert.equal((await get(base + 'q=Mul')).status, 200)
+  const res = await get(base + 'q=Mul')
   assert.equal(res.status, 429)
   assert.ok(Number(res.headers.get('Retry-After')) > 0)
-  assert.equal((await fetch(weather + '?q=Multan')).status, 200)
+  assert.equal((await get(weather + '?q=Multan')).status, 200)
 })

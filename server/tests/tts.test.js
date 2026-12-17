@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { createApp } from '../app.js'
+import { testAuth, ownerCookie } from './helpers/auth.js'
 import { validateEnv } from '../config/env.js'
 import { createTtsService } from '../services/ttsService.js'
 import { GeminiError } from '../services/geminiClient.js'
@@ -15,12 +16,15 @@ async function setup(t, generate) {
   const client = { generateContentWithFallback: t.mock.fn(generate) }
   const speak = createTtsService(config, { client, now: () => time })
   for (const method of ['log', 'warn', 'error']) t.mock.method(console, method, line => logs.push(line))
-  const server = createApp(config, undefined, undefined, speak).listen(0, '127.0.0.1')
+  const server = createApp(config, undefined, undefined, speak, testAuth()).listen(0, '127.0.0.1')
   await once(server, 'listening')
-  t.after(() => server.close())
+  t.after(() => new Promise(resolve => server.close(resolve)))
   const url = 'http://127.0.0.1:' + server.address().port + '/api/tts'
+  const Cookie = await ownerCookie(url)
+  await t.waitFor(() => assert.equal(JSON.parse(logs.at(-1)).path, '/api/auth/login'), { interval: 5 })
+  logs.length = 0
   const post = (body, type = 'application/json') => fetch(url, {
-    method: 'POST', headers: { 'Content-Type': type }, body: JSON.stringify(body),
+    method: 'POST', headers: { 'Content-Type': type, Cookie }, body: JSON.stringify(body),
   })
   return { post, logs, provider: client.generateContentWithFallback.mock, speak, advance(ms) { time += ms } }
 }
@@ -63,7 +67,7 @@ test('TTS serves playable PCM WAV, normalizes whitespace, caches by digest and l
   advance(30 * 60_000)
   assert.equal((await post({ text: phrase })).status, 200)
   assert.equal(provider.callCount(), 2)
-  assert.equal(logs.length, 3)
+  await t.waitFor(() => assert.equal(logs.length, 3), { interval: 5 })
   assert.ok(logs.every(line => JSON.parse(line).path === '/api/tts' && !line.includes('پودے')))
 })
 

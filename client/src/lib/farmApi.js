@@ -1,10 +1,22 @@
 export function apiRoot(base = import.meta.env?.VITE_API_BASE_URL || '') {
+  if (import.meta.env?.PROD) return '/api'
   const root = base.trim().replace(/\/+$/, '')
   return root.endsWith('/api') ? root : root + '/api'
 }
 
-export function apiFetch(path, options, base) {
-  return fetch(apiRoot(base) + path, { cache: 'no-store', ...options })
+let onExpired
+
+export function watchSession(expire) {
+  onExpired = expire
+  return () => { if (onExpired === expire) onExpired = undefined }
+}
+
+export async function apiFetch(path, options, base) {
+  const expire = onExpired
+  const response = await fetch(apiRoot(base) + path, { cache: 'no-store', ...options, credentials: 'include' })
+  // Ignore a late 401 from a workspace that has already been discarded.
+  if (response.status === 401 && !path.startsWith('/auth/') && expire === onExpired) expire?.()
+  return response
 }
 
 export async function farmApi(path, options) {

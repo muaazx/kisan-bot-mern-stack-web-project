@@ -2,13 +2,14 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { createApp } from '../app.js'
+import { testAuth, ownerCookie } from './helpers/auth.js'
 import { validateEnv } from '../config/env.js'
 import { databaseStatus } from '../config/db.js'
 
 const config = validateEnv({ NODE_ENV: 'test' })
 
 async function start(t, probe) {
-  const server = createApp(config, probe).listen(0, '127.0.0.1')
+  const server = createApp(config, probe, undefined, undefined, testAuth()).listen(0, '127.0.0.1')
   await once(server, 'listening')
   t.after(() => server.close())
   return 'http://127.0.0.1:' + server.address().port + '/api/health'
@@ -83,11 +84,12 @@ test('anonymous cookie is reused, and a tampered signature is replaced', async t
 
 test('errors use safe JSON and include the request ID', async t => {
   const url = await start(t, async () => { throw new Error('private detail') })
+  const Cookie = await ownerCookie(url)
   const post = body => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body })
   for (const [path, options, status] of [
     ['/missing', {}, 404], ['', post('{'), 400], ['', post('x'.repeat(17000)), 413], ['', {}, 500],
   ]) {
-    const res = await fetch(url + path, options)
+    const res = await fetch(url + path, { ...options, headers: { ...options.headers, Cookie } })
     const body = await res.json()
     assert.equal(res.status, status)
     assert.equal(body.error.requestId, res.headers.get('x-request-id'))

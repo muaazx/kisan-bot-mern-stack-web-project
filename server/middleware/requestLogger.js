@@ -3,6 +3,7 @@ import { performance } from 'node:perf_hooks'
 
 // Only publish known route names. Even a rejected URL can contain private data.
 const publicPaths = new Set([
+  '/api/auth/login', '/api/auth/me', '/api/auth/logout',
   '/api/health', '/api/weather', '/api/weather/suggest', '/api/tts',
   '/api/rates', '/api/rates/refresh', '/api/schemes', '/api/schemes/refresh',
   '/api/chat/text', '/api/chat/voice', '/api/chat/image',
@@ -28,7 +29,9 @@ export function requestLogger(req, res, next) {
       durationMs: Math.round((performance.now() - start) * 10) / 10,
       errorCode: aborted ? 'CONNECTION_CLOSED' : res.locals.errorCode,
     }
-    const line = JSON.stringify(entry)
+    const line = JSON.stringify(path.startsWith('/api/auth/')
+      ? { method: entry.method, path, statusCode: entry.statusCode, durationMs: entry.durationMs }
+      : entry)
     if (aborted || res.statusCode >= 500) console.error(line)
     else console.log(line)
   }
