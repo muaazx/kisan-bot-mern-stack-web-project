@@ -20,11 +20,19 @@ export default function LoginPage({ auth, children }) {
     auth.signIn(username.value, password.value)
     password.value = ''
   }
-  return <main className="login-page">
-    <section className="login-card surface" aria-labelledby="login-title">
-      <div className="login-brand">
-        <div className="brand"><span><Leaf size={21} /></span>{t('AgriSol')}</div>
+  return <main className="login-page login-split">
+    <div className="login-landscape">
+      <img src="/images/hero-1.jpg" alt="" />
+      <div className="brand"><span><Leaf size={23} /></span>{t('AgriSol')}</div>
+      <div className="login-caption">
+        <p>{t('Smarter Farming, Simple Advice.')}</p>
+        <span>{t('Local weather, mandi rates and crop advice.')}</span>
+      </div>
+    </div>
+    <section className="login-card" aria-labelledby="login-title">
+      <div className="login-tools">
         {children}
+        <ThemeToggle />
       </div>
       <form method="post" onSubmit={submit} noValidate aria-busy={busy}>
         <div>
@@ -62,6 +70,5 @@ export default function LoginPage({ auth, children }) {
           </>}
       </form>
     </section>
-    <ThemeToggle />
   </main>
 }

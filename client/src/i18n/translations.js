@@ -2,6 +2,7 @@
 const shell = {
   'Checking session…': 'لاگ اِن کی تصدیق ہو رہی ہے…',
   'Welcome back': 'خوش آمدید',
+  'Local weather, mandi rates and crop advice.': 'مقامی موسم، منڈی کے نرخ اور فصلوں کے مشورے۔',
   'Sign in to your farm workspace.': 'اپنی زرعی معلومات دیکھنے کے لیے لاگ اِن کریں۔',
   'Username': 'صارف کا نام',
   'Password': 'پاس ورڈ',
