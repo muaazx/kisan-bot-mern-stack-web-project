@@ -5,11 +5,12 @@ import { healthRoutes } from './routes/health.js'
 import { weatherRoutes } from './routes/weather.js'
 import { ratesRoutes } from './routes/ratesRoutes.js'
 import { chatRoutes } from './routes/chatRoutes.js'
+import { ttsRoutes } from './routes/ttsRoutes.js'
 import { schemesRoutes } from './routes/schemesRoutes.js'
 import { handleError, notFound, sendError } from './middleware/errors.js'
 import { requestLogger } from './middleware/requestLogger.js'
 
-export function createApp(config, checkDatabase = databaseStatus, lookupWeather) {
+export function createApp(config, checkDatabase = databaseStatus, lookupWeather, speak) {
   const app = express()
   const origins = config.origins ?? [config.origin]
   app.set('trust proxy', 1)
@@ -37,6 +38,7 @@ export function createApp(config, checkDatabase = databaseStatus, lookupWeather)
   app.use('/api', weatherRoutes(config, lookupWeather))
   app.use('/api/rates', ratesRoutes())
   app.use('/api/chat', chatRoutes(config))
+  app.use('/api/tts', ttsRoutes(config, speak))
   app.use('/api/schemes', schemesRoutes())
   app.use(notFound)
   app.use(handleError)

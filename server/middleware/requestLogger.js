@@ -3,7 +3,7 @@ import { performance } from 'node:perf_hooks'
 
 // Only publish known route names. Even a rejected URL can contain private data.
 const publicPaths = new Set([
-  '/api/health', '/api/weather', '/api/weather/suggest',
+  '/api/health', '/api/weather', '/api/weather/suggest', '/api/tts',
   '/api/rates', '/api/rates/refresh', '/api/schemes', '/api/schemes/refresh',
   '/api/chat/text', '/api/chat/voice', '/api/chat/image',
 ])

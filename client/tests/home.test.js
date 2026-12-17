@@ -6,6 +6,7 @@ import { act, createElement } from 'react'
 import { createServer } from 'vite'
 import { apiRoot } from '../src/lib/farmApi.js'
 import { commodityAverages } from '../src/features/rates/summary.js'
+import { selectVoice, speechChunks } from '../src/utils/speech.js'
 
 test('one API root supports local proxy and deployed hosts with or without /api', () => {
   assert.equal(apiRoot(''), '/api')
@@ -114,7 +115,7 @@ test('EN and Urdu switch all five tabs, keep translated prices legible and prese
 
 test('restores Urdu, prefers ur-PK speech and sends the localized question with the original scheme title', async t => {
   let sent, spoken
-  const { window, click, get } = await mount(t, true, (url, options) => {
+  const { window, click, get, tick } = await mount(t, true, (url, options) => {
     if (url.includes('/chat/text')) {
       sent = JSON.parse(options.body)
       return Response.json({ user: { role: 'user', text: sent.message, sequence: 1 },
@@ -130,7 +131,7 @@ test('restores Urdu, prefers ur-PK speech and sends the localized question with 
   assert.equal(window.document.documentElement.dir, 'rtl')
   window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text } }
   window.speechSynthesis = { getVoices: () => [{ lang: 'ur' }, { lang: 'ur-PK' }],
-    speak: line => { spoken = line }, cancel() {} }
+    speak: line => { spoken = line; line.onstart() }, cancel() {} }
   await click('#schemes')
   await click('.listen')
   assert.equal(spoken.voice.lang, 'ur-PK')
@@ -140,9 +141,9 @@ test('restores Urdu, prefers ur-PK speech and sends the localized question with 
   await click('.send')
   assert.equal(sent.lang, 'ur')
   assert.equal(sent.schemeTitle, 'Farm machinery subsidy')
-  window.speechSynthesis.getVoices = () => [{ lang: 'en-US' }]
   await click('.bubble .listen')
-  assert.equal(spoken.voice, undefined)
+  await tick(50) // The native queue has just cancelled the previous card.
+  assert.equal(spoken.voice.lang, 'ur-PK')
   assert.equal(spoken.text, 'مزید معلومات لیں')
 })
 
@@ -493,4 +494,159 @@ test('mobile rates keep each labeled field, filter and search, then refresh with
   assert.equal(get('.primary-price').textContent, 'PKR 5,300')
   assert.equal(get('.chips [aria-pressed=true]').textContent, 'Crops')
   assert.equal(get('.rates-panel input').value, 'Kasur')
+})
+
+test('speech matches Urdu locales in order and splits long replies without dropping words', () => {
+  const voices = [{ lang: 'en-US' }, { name: 'Urdu Standard' }, { lang: 'ur' }, { lang: 'ur_IN' }, { lang: 'UR-pk' }]
+  for (let i = 4; i > 0; i--) {
+    assert.equal(selectVoice(voices, 'ur'), voices[i])
+    voices.pop()
+  }
+  assert.equal(selectVoice(voices, 'ur'), undefined)
+  const text = 'آم کے صحت مند پودے '.repeat(80).trim()
+  const chunks = speechChunks(text)
+  assert.ok(chunks.every(chunk => [...chunk].length <= 600))
+  assert.equal(chunks.join(' '), text)
+})
+
+async function speechPage(t, { lang = 'ur', response, blocked = false } = {}) {
+  const requests = [], players = [], spoken = [], revoked = []
+  const page = await mount(t, true, (url, options) => {
+    if (url.endsWith('/tts')) {
+      requests.push(options)
+      return response?.() ?? new Response(new Uint8Array(48), { headers: { 'Content-Type': 'audio/wav' } })
+    }
+    if (url.includes('/chat/')) return Response.json({ messages: [
+      { role: 'assistant', text: 'پہلے مٹی دیکھیں۔', sequence: 1 },
+    ] })
+    return Response.json({ rates: [], meta: {}, schemes: ['a', 'b'].map(schemeKey => ({
+      simpleTitle: 'Farm machinery subsidy', schemeKey, category: 'Machinery & Subsidy',
+      scope: 'Save on tools.', farmerBenefits: ['Tools', 'Training'], targets: [], title: 'Farm project',
+    })) })
+  }, lang)
+  const { window, click } = page
+  window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text } }
+  window.speechSynthesis = {
+    getVoices: () => [{ lang: 'en-US' }], speak(line) { spoken.push(line); line.onstart() }, cancel() {},
+  }
+  t.mock.method(URL, 'createObjectURL', () => 'blob:audio')
+  t.mock.method(URL, 'revokeObjectURL', url => revoked.push(url))
+  window.Audio = class {
+    constructor() { players.push(this) }
+    async play() {
+      if (blocked) {
+        blocked = false
+        throw new window.DOMException('Playback needs a gesture', 'NotAllowedError')
+      }
+      this.onplaying()
+    }
+    pause() { this.paused = true }
+    removeAttribute() {}
+  }
+  await click('#schemes')
+  return { ...page, requests, players, spoken, revoked }
+}
+
+test('missing Urdu voice plays server audio, stops on second click and cleans up across cards and tabs', async t => {
+  const { get, click, requests, players, spoken, revoked } = await speechPage(t)
+  await click('.listen')
+  assert.equal(spoken.length, 0)
+  assert.equal(requests[0].method, 'POST')
+  assert.match(JSON.parse(requests[0].body).text, /زرعی مشینری/)
+  assert.equal(get('.listen').textContent, 'روکیں')
+  await click('.listen')
+  assert.equal(players[0].paused, true)
+  assert.deepEqual(revoked, ['blob:audio'])
+  assert.equal(get('.listen').textContent, 'سنیں')
+  await click('.listen')
+  await click('.scheme-card:nth-child(2) .listen')
+  assert.equal(players[1].paused, true)
+  assert.equal(get('.listen').textContent, 'سنیں')
+  await click('#chat')
+  assert.equal(players[2].paused, true)
+  await click('.bubble .listen')
+  assert.equal(JSON.parse(requests.at(-1).body).text, 'پہلے مٹی دیکھیں۔')
+  await act(async () => players.at(-1).onended())
+  assert.equal(get('.bubble .listen').textContent, 'سنیں')
+  assert.equal(revoked.length, 4)
+})
+
+test('Urdu audio failure is announced even without any browser speech support', async t => {
+  const { get, click, window } = await speechPage(t, { response: () => new Response(null, { status: 429 }) })
+  delete window.speechSynthesis
+  await click('.listen')
+  assert.match(get('.speech-notice[role=status]').textContent, /اردو میں آواز دستیاب نہیں/)
+  assert.equal(get('.listen').getAttribute('aria-pressed'), 'false')
+})
+
+test('a slow Urdu request can be cancelled before any audio starts', async t => {
+  const { get, click, requests, players } = await speechPage(t, {
+    response: () => new Promise((resolve, reject) => {
+      requests.at(-1).signal.addEventListener('abort', () => reject(Error('cancelled')))
+    }),
+  })
+  await click('.listen')
+  assert.ok(get('.listen .rotating'))
+  await click('.listen')
+  assert.equal(requests[0].signal.aborted, true)
+  assert.equal(players[0].src, undefined)
+  assert.equal(get('.speech-notice'), null)
+})
+
+test('autoplay denial offers a fresh play gesture without another synthesis request', async t => {
+  const { get, click, requests, players } = await speechPage(t, { blocked: true })
+  await click('.listen')
+  assert.equal(get('.listen').textContent, 'آواز چلائیں')
+  await click('.listen')
+  assert.equal(get('.listen').textContent, 'روکیں')
+  assert.equal(requests.length, 1)
+  await act(async () => players[0].onerror())
+  assert.ok(get('.speech-notice'))
+})
+
+test('late voiceschanged resumes a paused engine, and a stalled Urdu voice uses server audio', async t => {
+  const { click, window, get, spoken, requests, tick } = await speechPage(t)
+  let voices = []
+  const synth = window.speechSynthesis = Object.assign(new window.EventTarget(), {
+    paused: true, resume() { this.paused = false }, getVoices: () => voices,
+    speak(line) { spoken.push(line) }, cancel() {},
+  })
+  await click('.listen')
+  assert.ok(get('.listen .rotating'))
+  voices = [{ lang: 'ur-IN' }]
+  await act(async () => synth.dispatchEvent(new window.Event('voiceschanged')))
+  assert.equal(synth.paused, false)
+  assert.equal(spoken[0].voice.lang, 'ur-IN')
+  assert.equal(requests.length, 0)
+  await tick(3500)
+  assert.equal(requests.length, 1)
+  assert.equal(get('.listen').textContent, 'روکیں')
+})
+
+test('English stays local and shows a visible error when the engine fails', async t => {
+  const { click, get, requests, spoken } = await speechPage(t, { lang: 'en' })
+  await click('.listen')
+  assert.equal(spoken[0].voice.lang, 'en-US')
+  assert.equal(get('.listen').textContent, 'Stop')
+  await act(async () => spoken[0].onerror())
+  assert.match(get('.speech-notice').textContent, /Voice unavailable/)
+  assert.equal(requests.length, 0)
+})
+
+test('a silent native Urdu end retries through the server, never the English default', async t => {
+  const { click, get, window, requests } = await speechPage(t)
+  window.speechSynthesis.getVoices = () => [{ lang: 'en-US' }, { lang: 'ur-PK' }]
+  window.speechSynthesis.speak = line => line.onend()
+  await click('.listen')
+  assert.equal(requests.length, 1)
+  assert.equal(get('.listen').textContent, 'روکیں')
+})
+
+test('voice discovery times out if Chrome never sends voiceschanged', async t => {
+  const { click, get, tick, window, requests } = await speechPage(t)
+  window.speechSynthesis = Object.assign(new window.EventTarget(), { getVoices: () => [] })
+  await click('.listen')
+  await tick(550)
+  assert.equal(requests.length, 1)
+  assert.equal(get('.listen').textContent, 'روکیں')
 })

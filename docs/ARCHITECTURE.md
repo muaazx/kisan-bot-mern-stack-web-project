@@ -100,17 +100,18 @@ flowchart LR
     Q --> G["Gemini · inline media and text"]
     G --> P["Save user and assistant messages together"]
     P --> R["Plain text reply"]
-    R --> S["Optional browser speech synthesis"]
+    R --> S["Listen with browser speech"]
+    S -->|Urdu voice absent or fails| T["POST /api/tts → cached or Gemini-generated WAV"]
 ```
 
 - **Text** uses JSON. **Voice** uses WebM, Ogg or MP4 and stops automatically. **Photo** uses a resized JPEG and an optional caption. Three routes share one Gemini helper and budget with cooldowns per model and key pair.
 - The server rejects invalid files before a model request. It converts validated media to inline base64 in memory. Audio needs no transcription service. The user can type if recording or playback is unavailable.
 - A random session ID scopes the transcript. Store complete turns, labels and metadata. Discard media bytes after each request. Only the active browser page retains local playback.
-- Return English, Urdu or Roman Urdu according to the language of the question. Render Urdu right-to-left. Playback is opt-in through `window.speechSynthesis` where a suitable voice exists.
+- Return English, Urdu or Roman Urdu according to the selected language or question. Render Urdu right-to-left. Listen uses a compatible browser voice first. Urdu playback can send the selected text to Gemini through Express.
 
 ## D. Punjab schemes
 
-Daily at 07:00 Karachi time, or on manual refresh, Axios fetches the official table. Cheerio parses each row and deterministic topic rules generate short titles, scopes, benefits and timelines. MongoDB serves these fields for the cards and browser speech. Ask KisanBot prepares a draft. Generation starts only after Send.
+Daily at 07:00 Karachi time, or on manual refresh, Axios fetches the official table. Cheerio parses each row and deterministic topic rules generate short titles, scopes, benefits and timelines. MongoDB serves these fields for the cards and shared Listen player. Ask KisanBot prepares a draft. Chat generation starts only after Send.
 
 ## Operating assumptions
 

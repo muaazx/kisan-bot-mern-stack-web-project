@@ -128,6 +128,7 @@ button:is(.btn,.round,.clear):disabled {
 .empty { display: grid; place-items: center; align-content: center; text-align: center; gap: 14px; padding: 44px 16px; }
 .empty p { max-width: 46ch; color: var(--text-secondary); }
 .empty > svg, .listen svg { color: var(--accent-price); }
+.speech-notice { display: block; flex-basis: 100%; margin-top: 6px; color: var(--warn-text); background-color: var(--warn-bg); padding: 8px 12px; border-radius: 10px; }
 .icon-tile[data-tone=gold] { background-color: var(--warn-bg); color: var(--warn-text); }
 .notice, .rates-notice, .weather-error {
   padding: 14px 18px; margin-block: 14px; background-color: var(--warn-bg); color: var(--warn-text);

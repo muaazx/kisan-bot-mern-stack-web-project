@@ -71,7 +71,13 @@ The client stores `agrisol_lang` in local storage. Language changes preserve dra
 
 - Browser recording chooses WebM, Ogg or MP4, with a live 15-second timer, automatic stop, preview and cancel. The server checks the stated duration, a 512 KiB ceiling and a single audio track. Mediabunny reads the container timestamps from memory to reject overlong clips independently of the form value.
 - The browser scales images to at most 1024 pixels wide, encodes JPEG at quality 0.7 and reduces dimensions further if needed. The server checks JPEG, PNG or WebP signatures and the 1 MiB ceiling.
-- Encode the validated file inline once with the matching MIME type. Only the active browser page holds playback blobs. Optional Listen uses browser speech synthesis. Scheme cards need no generation.
+- Encode the validated file inline once with the matching MIME type. Only the active browser page holds upload previews. Scheme display text is generated deterministically.
+
+### Listen on scheme cards and assistant replies
+
+The shared player waits up to 550 ms for browser voices. English uses browser speech. Urdu prefers Pakistani, Indian, then other Urdu voices. Missing, failed or stalled Urdu voices trigger `POST /api/tts` on demand. Long replies are split into requests of at most 600 characters. Stop, switching tabs, changing language or starting another item cancels the current player. If the browser blocks autoplay, a second tap plays the prepared audio.
+
+The server uses `gemini-3.1-flash-tts-preview` with both existing key slots and the shared quota guard. It wraps validated mono PCM in WAV. Concurrent requests for the same normalized text share one generation. Each process reuses audio by SHA-256 digest for 30 minutes with a 64-entry, 16 MiB limit. Text and audio are omitted from HTTP logs and MongoDB. Only quota counters are persisted for playback.
 
 
 ## 6. Failure policy

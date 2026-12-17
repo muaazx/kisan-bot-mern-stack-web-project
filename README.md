@@ -71,6 +71,8 @@ Use [server/.env.example](server/.env.example) for backend settings and [client/
 
 The client reads `VITE_API_BASE_URL`. Leave it empty locally to proxy `/api` to Express on port 5000. In production, use the public HTTPS API origin. A trailing `/api` also works. Health updates every 30 seconds. Set `VITE_ENABLE_SPEECH_SYNTHESIS=false` to hide Listen. Microphone access needs localhost or HTTPS. The local chat UUID grants access to stored messages. Clear Chat on shared devices.
 
+Listen uses browser speech first. If Urdu speech is missing or fails, the selected scheme text or assistant reply goes through Express to Gemini for audio. This uses the existing Gemini keys and quota, with no additional environment variables. Repeat requests can reuse server audio for 30 minutes. If the browser blocks playback, tap Play audio once more.
+
 ## Local runbook
 
 1. Install Node.js 24 LTS with npm. Start a normal local MongoDB instance at `mongodb://127.0.0.1:27017/agrisol` or use a MongoDB Atlas connection string. No special database configuration is needed.

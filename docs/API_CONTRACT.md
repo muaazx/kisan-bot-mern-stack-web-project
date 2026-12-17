@@ -2,7 +2,7 @@
 
 [Technical design](TECHNICAL_IMPLEMENTATION.md) · [Phase plan](IMPLEMENTATION_PLAN.md)
 
-The local API starts at `http://localhost:5000/api`. Responses except preflight use UTF-8 JSON, `Cache-Control: no-store` and `X-Request-Id`.
+The local API starts at `http://localhost:5000/api`. Responses use UTF-8 JSON except for preflight and successful speech audio. The server sends `Cache-Control: no-store` and `X-Request-Id`.
 
 | Method | Path | Purpose | Success |
 | --- | --- | --- | --- |
@@ -13,6 +13,7 @@ The local API starts at `http://localhost:5000/api`. Responses except preflight 
 | POST | `/api/rates/refresh` | Refresh all enabled Punjab market pages | 200 |
 | GET / DELETE | `/api/chat/:sessionId` | Read or clear the conversation | 200 |
 | POST | `/api/chat/text`, `/api/chat/voice`, `/api/chat/image` | Submit one question | 201 |
+| POST | `/api/tts` | Read Urdu text aloud | 200 audio/wav |
 | GET | `/api/schemes` | Browse the saved Punjab schemes | 200 |
 | POST | `/api/schemes/refresh` | Refresh ongoing schemes | 200 |
 
@@ -36,6 +37,7 @@ Use `express-rate-limit` with independent fixed windows, draft-7 standard header
 | GET schemes and chat, DELETE chat | — | — | MongoDB only |
 | POST schemes/refresh | 2 / 300 s | — | Independent schemes lock |
 | POST chat | 12 / 60 s | — | All three modes share this limit and one active turn per session |
+| POST tts | 12 / 60 s | — | Independent IP limit, two concurrent generations per process, shared Gemini budget on misses |
 
 For multiple windows report the blocking policy or, on success, the policy with the fewest remaining requests. Reset and retry values are seconds from the response, rounded up. The headers describe endpoint capacity. Gemini may throttle earlier.
 
@@ -180,6 +182,16 @@ Successful turns return HTTP 201 with `{ user, assistant, reply }`. The string `
 ```
 
 `role` is `user` or `assistant`. `inputType` is `text`, `voice` or `image`. Image metadata uses `caption` (string or null) in place of duration. Text has null metadata. Assistant usage is null or an object of numeric `promptTokens`, `outputTokens` and `totalTokens`. No media bytes or provider diagnostics are returned.
+
+## Urdu speech
+
+`POST /api/tts` accepts JSON with a required `text` string (1–600 Unicode code points, including at least one letter or number). The only optional field is `lang`, which defaults to `ur` and accepts only that value. Query parameters are rejected.
+
+```json
+{ "text": "آم کے صحت مند پودے", "lang": "ur" }
+```
+
+Success returns binary `audio/wav` (24 kHz mono, 16-bit PCM). Invalid input returns 400, oversized JSON returns 413 and other media types return 415. Throttled or busy requests return 429 with `Retry-After`. Unusable audio and other synthesis failures return 503. Errors use the standard JSON envelope.
 
 ## Government schemes
 

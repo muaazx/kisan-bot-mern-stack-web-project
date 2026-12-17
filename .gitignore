@@ -22,3 +22,26 @@ cookies.txt
 Thumbs.db
 *.zip
 /docs/ui-reference/
+
+# Local UI captures and raw design exports
+screenshots/
+/docs/exports/
+/stitch_*/
+[Ss]creenshot*.png
+[Ss]creenshot*.jpg
+[Ss]creenshot*.jpeg
+[Ss]creenshot*.webp
+
+# Scratch files and one-off diagnostic scripts
+tmp/
+*.tmp
+*.tmp.[cm]js
+*.tmp.js
+probe*.js
+probe*.[cm]js
+debug*.js
+debug*.[cm]js
+*.probe.js
+*.probe.[cm]js
+*.debug.js
+*.debug.[cm]js
