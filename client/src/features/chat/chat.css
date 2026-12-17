@@ -1,0 +1,62 @@
+.chat-panel { max-width: 816px; margin: -16px auto; display: flex; flex-direction: column; gap: 24px; }
+.chat-heading, .chat-heading h1, .chat-weather, .chat-busy, .voice-bubble, .composer, .preview, .record-time, .starters {
+  display: flex; align-items: center; gap: 8px;
+}
+.chat-heading { padding-bottom: 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; gap: 16px; }
+.chat-heading h1 { font-size: 22px; line-height: 28px; letter-spacing: -.2px; }
+.chat-heading h1::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--primary); }
+.chat-weather, .clear, .starters button, .record-time { font-size: 13px; line-height: 18px; border-radius: var(--pill); color: var(--secondary); font-weight: 600; }
+.chat-weather { background: white; border: 1px solid var(--line); padding: 6px 16px; cursor: pointer; overflow-wrap: anywhere; }
+.chat-weather input { margin: 0; accent-color: var(--primary); }
+.chat-weather:has(:checked) { background: var(--sage); color: var(--primary); }
+.clear { padding: 10px 16px; margin-left: auto; }
+.clear:hover:enabled { background: white; color: var(--ink); }
+.chat-log { display: flex; flex-direction: column; align-items: flex-start; gap: 32px; padding: 8px 4px;
+  height: clamp(310px,calc(100dvh - 400px),730px); overflow-y: auto; }
+.chat-log > * { flex: none; }
+.chat-log .empty { margin: auto; padding: 12px; }
+.chat-log .empty h2 { font-size: 22px; line-height: 28px; }
+.bubble { display: flex; flex-direction: column; align-items: flex-start; border-radius: var(--radius); }
+.bubble p { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bubble.user { background: var(--sage); padding: 16px; align-self: flex-end; max-width: min(90%,448px); gap: 8px; }
+.bubble.assistant { background: white; padding: 32px; border: 1px solid var(--line); box-shadow: var(--shadow);
+  max-width: min(95%,576px); gap: 16px; }
+.bubble img { max-height: 192px; max-width: 100%; border-radius: 16px; object-fit: contain; }
+.bubble .listen { background: var(--canvas); min-height: 40px; }
+.voice-bubble { color: white; background: var(--primary); align-self: flex-end; gap: 16px; padding: 10px 22px;
+  font-size: 13px; font-weight: 600; border-radius: var(--pill); box-shadow: 0 8px 24px -10px #155e3b66; }
+.voice-bubble .round { background: #ffffff33; color: white; }
+.voice-bubble .round:hover { background: #ffffff55; color: white; }
+.chat-dock { position: sticky; bottom: 24px; background: var(--canvas); padding-top: 4px; }
+.starters { margin-bottom: 16px; flex-wrap: wrap; justify-content: center; }
+.starters button { border: 1px solid var(--line); background: white; padding: 10px 15px; }
+.starters button:hover { background: var(--sage); color: var(--primary); }
+.composer { background: white; border: 1px solid var(--line); padding: 10px; border-radius: var(--pill); box-shadow: 0 16px 40px -12px #151c181f; }
+.composer textarea { field-sizing: content; resize: none; min-height: 40px; max-height: 100px; flex: 1; line-height: 24px; padding: 8px; outline: 0; border: 0; background: none; }
+.composer .mic, .composer .send:enabled:hover { color: white; background: var(--primary); }
+.composer .mic:enabled:hover { background: var(--hover); color: white; }
+.composer .send { margin-left: auto; color: var(--primary); background: var(--sage); }
+.counter { display: block; text-align: right; margin: 6px 16px 0; }
+.preview { padding: 8px 14px; }
+.preview img { max-width: 75%; max-height: 130px; border-radius: 16px; }
+.preview audio { max-width: 78%; }
+.recording progress { min-width: 30px; flex: 1; accent-color: var(--primary); }
+.voice-preview { padding-left: 16px; }
+.record-time { color: var(--gold-ink); background: var(--honey); padding: 8px 16px; }
+.record-time svg { animation: recording 1.2s ease-in-out infinite alternate; }
+@keyframes recording { to { opacity: .4; } }
+@media (max-width: 900px) {
+  .chat-panel { margin: 0 auto; gap: 14px; }
+  .chat-dock { bottom: calc(85px + env(safe-area-inset-bottom)); }
+  .chat-log { gap: 18px; height: clamp(265px,calc(100dvh - 435px),660px); }
+  .starters { flex-wrap: nowrap; overflow-x: auto; justify-content: start; padding: 4px; margin-bottom: 8px; }
+  .starters button { flex-shrink: 0; min-height: 44px; }
+}
+@media (max-width: 600px) {
+  .chat-heading { gap: 8px; }
+  .chat-weather { order: 3; }
+  .bubble.assistant { padding: 18px; }
+  .composer { padding: 6px; gap: 4px; }
+  .composer textarea { padding-inline: 2px; }
+  .record-time { padding-inline: 8px; }
+}

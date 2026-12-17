@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 254" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#dceee1"/><stop offset=".62" stop-color="#fff2cc"/>
+    </linearGradient>
+    <linearGradient id="haze">
+      <stop stop-color="#edf3dd"/><stop offset=".33" stop-color="#edf3dd" stop-opacity=".96"/>
+      <stop offset=".61" stop-color="#edf3dd" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="hill" x2=".15" y2="1">
+      <stop stop-color="#b3c863"/><stop offset="1" stop-color="#69994d"/>
+    </linearGradient>
+    <linearGradient id="gold" x2=".2" y2="1">
+      <stop stop-color="#ffe380"/><stop offset="1" stop-color="#eba742"/>
+    </linearGradient>
+    <g id="tree">
+      <path d="M0 0Q-26 0-3-71Q0-82 4-70Q24-3 0 0" fill="#366749"/>
+      <path d="M0 0Q-26 0-3-71Q-1-79 1-76L-2-20Z" fill="#659048"/>
+      <path d="M0-50V9" stroke="#34533a" stroke-width="3"/>
+    </g>
+    <g id="tuft" fill="#285a42">
+      <path d="M0 0q-4-32-31-36Q-26-12 0 0M0 0q-1-52 16-55Q23-30 0 0M0 0q15-36 39-29Q34-12 0 0M0 0q-24-21-51-11Q-34 4 0 0"/>
+    </g>
+    <g id="wheat" stroke="#f4d269" fill="#fada73">
+      <path d="M0 0V-80" stroke-width="2"/>
+      <path d="M0-53q-12-3-10-15Q-1-64 0-53M0-42q12-3 10-15Q1-54 0-42M0-64q12-3 10-15Q1-76 0-64M0-75q-8-10 0-19Q8-83 0-75M0-32q-11-3-11-16Q-3-44 0-32"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1120v254H0z"/>
+  <circle cx="839" cy="96" r="79" fill="#fff8cc" opacity=".55"/>
+  <circle cx="839" cy="96" r="56" fill="#ffca58"/>
+  <path fill="#fffdf0" d="M544 81q7-12 29-12 19-31 52-12 34-11 54 14 29-1 38 10ZM926 59q9-12 29-12 10-19 38-11 33-32 66 5 22-3 36 18ZM755 104q8-11 24-9 18-16 39-2 24-1 31 11Z"/>
+  <g fill="none" stroke="#365d49" stroke-width="2.2" stroke-linecap="round">
+    <path d="M695 43q9 0 14 7 1-9 12-12M737 65q6-2 11 3 2-6 10-8M658 27q7-1 11 6 2-8 11-9"/>
+  </g>
+  <path fill="#b6ccad" d="M0 183Q444 155 558 130T714 118Q765 146 822 121T940 110Q1030 51 1120 78V254H0Z"/>
+  <path fill="#83ad89" d="M461 160Q550 163 607 132Q694 107 784 151Q846 128 928 132Q1062 85 1120 104V254H461Z"/>
+  <path fill="#548962" d="M650 176Q808 106 961 153Q1068 119 1120 124V254H650Z"/>
+  <path fill="#d6db7e" d="M401 156Q561 142 709 153T957 156L1120 134V254H401Z"/>
+  <path fill="#93b955" d="M663 184Q931 137 1120 151V254H623Z"/>
+  <use href="#tree" transform="translate(1028 154) scale(1.05)"/>
+  <use href="#tree" transform="translate(1054 151) scale(.79)"/>
+  <use href="#tree" transform="translate(890 164) scale(.68)"/>
+  <use href="#tree" transform="translate(871 165) scale(.46)"/>
+  <g>
+    <path fill="#ae603b" d="M968 106h12v28h-12z"/>
+    <path fill="#e3bb76" d="M932 131h70v38h-70z"/>
+    <path fill="#fff1c4" d="M903 131l27-24 27 24v39h-54z"/>
+    <path fill="#b34b2a" d="M896 134l31-30h52l30 30h-54l-26-23-25 23z"/>
+    <path fill="#df753f" d="M929 104h50l30 30h-51z"/>
+    <path fill="#385b44" d="M920 169v-20a9 9 0 0 1 18 0v20m31-28h9v11h-9zm17 0h9v11h-9z"/>
+    <circle cx="930" cy="126" r="5" fill="#a95730"/>
+  </g>
+  <path fill="#477c49" d="M806 176q25-21 56-13 13-19 33 1 47-5 59-1 17-16 41-4 23-18 44-2 39-18 81-14v47H806Z"/>
+  <path fill="url(#gold)" d="M398 201Q714 116 1010 211L1120 254H363Z"/>
+  <path fill="#cb852d" opacity=".62" d="M662 170q219 7 316 77l-36 7q-75-66-280-84M607 179q177 6 248 75h-54q-40-60-194-75M547 195q120-9 177 59h-80q-11-41-97-59"/>
+  <path fill="url(#hill)" d="M0 178Q501 151 786 254H0Z"/>
+  <path fill="#71a046" d="M690 254Q889 142 1120 160V254Z"/>
+  <path fill="#396e41" d="M734 254Q873 174 1081 162Q881 187 794 254ZM839 254q103-80 281-87v4q-153 18-221 83ZM952 254q53-51 168-67v67Z"/>
+  <path fill="#578746" d="M0 216Q379 152 669 254H0Z"/>
+  <path fill="url(#haze)" d="M0 0h1120v254H0z"/>
+  <path fill="#a6be66" opacity=".6" d="M0 224Q272 181 510 254H0Z"/>
+  <path fill="#6b9959" opacity=".65" d="M0 210Q110 224 160 254H0Z"/>
+  <use href="#tuft" transform="translate(1089 252) scale(1.6)"/>
+  <use href="#wheat" transform="translate(1067 268) rotate(-28) scale(.9)"/>
+  <use href="#wheat" transform="translate(1077 263) rotate(-9)"/>
+  <use href="#wheat" transform="translate(1085 263) rotate(14) scale(1.2)"/>
+  <use href="#tuft" transform="translate(1030 266) scale(1.1)"/>
+  <use href="#tuft" transform="translate(989 268) scale(.75)"/>
+</svg>

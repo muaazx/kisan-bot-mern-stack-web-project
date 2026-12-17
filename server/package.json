@@ -1,0 +1,34 @@
+{
+  "name": "agrisol-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch index.js",
+    "start": "node index.js",
+    "test": "node --test",
+    "test:foundation": "node --test tests/foundation.test.js",
+    "test:weather": "node --test tests/weather.test.js",
+    "test:quota": "node --test tests/quota.test.js",
+    "test:scraper": "node --test tests/scraper.test.js",
+    "test:rates": "node --test tests/rates.test.js"
+  },
+  "overrides": {
+    "cheerio-select": {
+      "css-what": "8.1.0"
+    }
+  },
+  "dependencies": {
+    "@google/genai": "^3.11.1",
+    "axios": "^1.22.0",
+    "cheerio": "^1.2.0",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "mediabunny": "^1.66.8",
+    "mongoose": "^9.13.6",
+    "multer": "^2.5.0",
+    "node-cron": "^4.6.0"
+  }
+}

@@ -1,0 +1,50 @@
+.price-summary { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: var(--gutter); margin-block: var(--section); }
+.price-summary article { padding: 32px; }
+.price-summary h2 { font-size: 13px; font-weight: 600; color: var(--secondary); line-height: 18px; letter-spacing: .1px; margin-bottom: 8px; }
+.price-summary strong { font-size: 28px; line-height: 36px; letter-spacing: -.35px; color: var(--primary); white-space: nowrap; }
+.price-summary small { font-size: 15px; white-space: nowrap; }
+.rates-panel .chips { border-radius: var(--pill); background: white; border: 1px solid var(--line); padding: 6px; gap: 4px; }
+.rates-panel .chips button { padding-block: 6px; min-height: 32px; }
+.market { margin-top: var(--gutter); }
+.rates-table { border-spacing: 0; width: 100%; font-size: 15px; line-height: 22px; }
+.rates-table th, .rates-table td { text-align: left; padding: 18px 12px; }
+.rates-table thead th, .rates-table tbody tr:not(:last-child) > * { border-bottom: 1px solid var(--line); }
+.rates-table tr > :first-child { padding-left: 32px; }
+.rates-table tr > :last-child { padding-right: 32px; }
+.rates-table thead th { position: sticky; top: var(--nav-height); background: white; font-size: 13px; line-height: 18px; padding-block: 16px; color: var(--secondary); font-weight: 600; }
+.rates-table thead th:first-child { border-top-left-radius: var(--radius); }
+.rates-table thead th:last-child { border-top-right-radius: var(--radius); }
+.rates-table tbody th { font-size: 16px; font-weight: 600; }
+.rates-table tbody tr:hover { background: var(--sage); }
+.rates-table a { color: var(--ink); text-decoration: none; }
+.rates-table a:hover { text-decoration: underline; }
+.rates-table th span { display: block; margin-top: 4px; font-weight: 400; }
+.rates-table th span, .rates-table td:not(.primary-price) { color: var(--secondary); }
+.rates-table .primary-price { color: var(--primary); font-size: 16px; font-weight: 700; }
+.rates-caption, .rates-pagination { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; color: var(--secondary); margin-top: 16px; font-size: 13px; }
+.rates-pagination button { border-radius: var(--pill); min-height: 44px; border: 1px solid var(--line); padding: 8px 16px; color: var(--primary); font-weight: 600; background: white; }
+@media (min-width: 1024px) {
+  .rates-table tr > :nth-child(n+4) { text-align: right; white-space: nowrap; }
+}
+@media (max-width: 1023px) {
+  .price-summary article { padding: 22px; }
+  .price-summary strong { font-size: 23px; }
+  .rates-panel .market { border: none; background: none; box-shadow: none; }
+  .rates-table, .rates-table tbody th { display: block; }
+  .rates-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .rates-table tbody { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%,330px),1fr)); gap: 16px; }
+  .rates-table tbody tr { display: block; border: 1px solid var(--line); background: white; border-radius: var(--radius); padding: 0 16px 12px; }
+  .rates-table tbody tr > :first-child { padding: 16px 0; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
+  .rates-table tbody tr td, .rates-table tbody tr td:last-child { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; text-align: right; border: none; }
+  .rates-table tbody tr:not(:last-child) > td { border: none; }
+  .rates-table td::before { content: attr(data-label); font-size: 13px; color: var(--secondary); font-weight: 400; text-align: left; }
+}
+@media (max-width: 720px) {
+  .price-summary { grid-template-columns: 1fr; gap: 10px; }
+  .price-summary article { padding: 15px 18px; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+  .price-summary h2 { margin: 0 auto 0 0; }
+  .price-summary strong { font-size: 19px; line-height: 26px; }
+  .price-summary small { font-size: 13px; }
+  .rates-panel .chips { border-radius: 22px; }
+  .rates-panel .chips button { min-height: 40px; padding-inline: 10px; }
+}

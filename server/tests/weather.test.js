@@ -1,0 +1,165 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { createApp } from '../app.js'
+import { validateEnv } from '../config/env.js'
+import WeatherCache from '../models/WeatherCache.js'
+import { createWeatherService } from '../services/weatherService.js'
+import { googleEnvironment } from '../services/googleEnvironment.js'
+import { createAlertService } from '../services/geminiAlertService.js'
+
+const config = validateEnv({ NODE_ENV: 'test', GEMINI_MODEL: 'test-model', GEMINI_API_KEY: 'test' })
+const weather = {
+  temperature: { degrees: 23 }, feelsLikeTemperature: { degrees: 24 }, relativeHumidity: 40,
+  weatherCondition: { description: { text: 'Clear' } }, uvIndex: 0,
+  precipitation: { probability: { percent: 0 } }, wind: { speed: { value: 14 }, gust: { value: 24 } },
+}
+const advice = [
+  { severity: 'medium', title: 'Gusts', action: 'Wait for calmer conditions.' },
+  { severity: 'low', title: 'Irrigation', action: 'Check soil moisture.' },
+]
+const point = { lat: '33.684', lng: '73.047' }
+
+function setup({ status = 'OK', air = true, pollen = true, invalid = false, generate } = {}) {
+  const calls = []
+  let row
+  const cache = {
+    init: async () => {},
+    findOne(filter) {
+      return { lean: async () => {
+        if (!row || row.expiresAt <= filter.expiresAt.$gt || row.fetchedAt <= filter.fetchedAt.$gt) return null
+        return row.key === filter.key || row.aliases.includes(filter.aliases) ? row : null
+      } }
+    },
+    findOneAndUpdate(filter, update, options) {
+      assert.equal(options.upsert, true)
+      row = update.$set
+      return { lean: async () => row }
+    },
+    async updateOne(filter, update) { row.aliases.push(update.$addToSet.aliases) },
+  }
+  const google = googleEnvironment('fixture', async (url, options) => {
+    calls.push(url.hostname.split('.')[0])
+    switch (url.hostname.split('.')[0]) {
+      case 'maps':
+        return Response.json({ status, results: [{ formatted_address: 'Islamabad, Pakistan',
+          types: ['locality'], geometry: { location: { lat: 33.684, lng: 73.047 } } }] })
+      case 'weather':
+        assert.equal(url.searchParams.get('unitsSystem'), 'METRIC')
+        return Response.json(invalid ? {} : weather)
+      case 'airquality':
+        if (!air) return Response.json({ error: { status: 'PERMISSION_DENIED' } }, { status: 403 })
+        return Response.json({ indexes: [{ code: 'uaqi', aqi: 71, category: 'Good', dominantPollutant: 'o3' }] })
+      case 'pollen':
+        return Response.json({ dailyInfo: [{ pollenTypeInfo: [
+          { code: 'GRASS' }, { code: 'WEED', indexInfo: pollen ? { value: 0 } : undefined },
+        ] }] })
+    }
+  })
+  const client = { models: { async generateContent(input) {
+    calls.push('gemini')
+    return generate ? generate(input) : { text: JSON.stringify(advice) }
+  } } }
+  const alertService = createAlertService(config.weather, { client, reserve: async () => true })
+  const lookup = createWeatherService(config.weather, { cache, google, generate: alertService })
+  return { lookup, calls, get row() { return row } }
+}
+
+test('normalized text and GPS hits reuse the same validated 45-minute record with no external calls', async () => {
+  const s = setup()
+  const first = await s.lookup({ q: 'Islamabad' })
+  assert.equal(first.cached, false)
+  assert.deepEqual(s.calls, ['maps', 'weather', 'airquality', 'pollen', 'gemini'])
+  assert.equal(s.row.key, '33.68,73.05')
+  assert.equal(s.row.expiresAt - s.row.fetchedAt, 45 * 60000)
+  assert.equal(first.airQuality.aqi, 71)
+  assert.deepEqual(first.pollen, { grass: null, tree: null, weed: 0 })
+  assert.equal(first.weather.precipitation, 0)
+  await new WeatherCache(s.row).validate()
+  for (const search of [{ q: '  ISLAMABAD ' }, point, { q: 'Islamabad, Pakistan' }]) {
+    const next = await s.lookup(search)
+    assert.equal(next.cached, true)
+    assert.deepEqual(next.alerts, advice)
+    assert.equal(s.calls.length, 5)
+  }
+})
+
+test('GPS reverse geocodes once and an expired row cannot be reused before TTL cleanup', async () => {
+  const s = setup()
+  assert.equal((await s.lookup(point)).locationName, 'Islamabad, Pakistan')
+  s.row.expiresAt = new Date(0)
+  assert.equal((await s.lookup(point)).cached, false)
+  assert.equal(s.calls.length, 10)
+})
+
+test('concurrent identical requests share geocoding, weather and generation', async () => {
+  const s = setup()
+  const results = await Promise.all(Array.from({ length: 10 }, () => s.lookup({ q: 'Islamabad' })))
+  assert.equal(s.calls.length, 5)
+  assert.ok(results.every(row => row.alertSource === 'gemini'))
+})
+
+test('a new spelling for an existing cell becomes an alias without regenerating', async () => {
+  const s = setup()
+  await s.lookup(point)
+  await s.lookup({ q: 'Islamabad' })
+  await s.lookup({ q: 'Islamabad' })
+  assert.deepEqual(s.calls.slice(5), ['maps'])
+})
+
+test('missing optional data preserves required observations and valid zero readings', async () => {
+  const s = setup({ air: false, pollen: false })
+  const row = await s.lookup(point)
+  assert.equal(row.airQuality, null)
+  assert.equal(row.pollen, null)
+  assert.equal(row.weather.uvIndex, 0)
+  assert.equal(row.alertSource, 'gemini')
+})
+
+test('invalid weather, unknown places and permission failures do not trigger AI or write a cache', async () => {
+  for (const [params, code] of [[{ invalid: true }, 'UPSTREAM_INVALID'], [{ status: 'ZERO_RESULTS' }, 'ZERO_RESULTS'],
+    [{ status: 'REQUEST_DENIED' }, 'REQUEST_DENIED']]) {
+    const s = setup(params)
+    await assert.rejects(s.lookup({ q: 'Test city' }), { code })
+    assert.ok(!s.calls.includes('gemini'))
+    assert.equal(s.row, undefined)
+  }
+})
+
+test('invalid or mixed parameters fail before any external request', async () => {
+  const s = setup()
+  for (const input of [{}, { q: ' ' }, { q: ['ab'] }, { lat: '1' }, { ...point, q: 'city' },
+    { ...point, lat: '91' }, { ...point, lng: 'Infinity' }, { ...point, lng: '-181' }]) {
+    await assert.rejects(s.lookup(input), { status: 400 })
+  }
+  assert.equal(s.calls.length, 0)
+})
+
+test('weather route enforces session limits and returns retry headers', async t => {
+  const s = setup()
+  const server = createApp(config, undefined, s.lookup).listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => server.close())
+  const url = 'http://127.0.0.1:' + server.address().port + '/api/weather?q=Islamabad'
+  const first = await fetch(url)
+  assert.equal(first.status, 200)
+  const headers = { Cookie: first.headers.get('set-cookie').split(';')[0] }
+  for (let i = 1; i < 10; i++) assert.equal((await fetch(url, { headers })).status, 200)
+  const blocked = await fetch(url, { headers })
+  assert.equal(blocked.status, 429)
+  assert.ok(Number(blocked.headers.get('Retry-After')) > 0)
+})
+
+test('a Gemini 429, broken JSON or invalid alert yields a cached notice with weather intact', async () => {
+  for (const generate of [
+    () => { throw Object.assign(new Error('RESOURCE_EXHAUSTED'), { status: 429 }) },
+    () => ({ text: 'broken' }), () => ({ text: '[{},{}]' }),
+  ]) {
+    const s = setup({ generate })
+    const result = await s.lookup(point)
+    assert.equal(result.alertSource, 'fallback')
+    assert.equal(result.weather.temp, 23)
+    assert.equal((await s.lookup(point)).cached, true)
+    assert.equal(s.calls.filter(call => call === 'gemini').length, 1)
+  }
+})
