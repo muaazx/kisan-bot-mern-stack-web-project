@@ -87,7 +87,7 @@ flowchart TD
 
 A page view reads MongoDB without contacting the source. Manual and automatic refreshes share one lock. The service validates each page before upserting its newest observations. Missing or failed pages never trigger deletions. The [scraper spec](SCRAPER_SPEC.md) covers failure handling.
 
-## C. Multimodal KisanBot
+## C. AgriSol Assistant
 
 ```mermaid
 flowchart LR
@@ -111,7 +111,7 @@ flowchart LR
 
 ## D. Punjab schemes
 
-Daily at 07:00 Karachi time, or on manual refresh, Axios fetches the official table. Cheerio parses each row and deterministic topic rules generate short titles, scopes, benefits and timelines. MongoDB serves these fields for the cards and shared Listen player. Ask KisanBot prepares a draft. Chat generation starts only after Send.
+Daily at 07:00 Karachi time, or on manual refresh, Axios fetches the official table. Cheerio parses each row and deterministic topic rules generate short titles, scopes, benefits and timelines. MongoDB serves these fields for the cards and shared Listen player. **Ask AgriSol** prepares a draft. Chat generation starts only after Send.
 
 ## Operating assumptions
 

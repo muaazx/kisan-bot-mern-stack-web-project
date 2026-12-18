@@ -3,7 +3,7 @@ import { reserveBudget } from './geminiBudget.js'
 
 export class GeminiError extends Error {
   constructor(retryAfterSeconds = 60, reason = 'unavailable') {
-    super('KisanBot is temporarily at capacity. Please try again shortly.')
+    super('AgriSol is temporarily at capacity. Please try again shortly.')
     this.status = 429
     this.code = 'ALL_GEMINI_KEYS_EXHAUSTED'
     this.retryAfterSeconds = retryAfterSeconds

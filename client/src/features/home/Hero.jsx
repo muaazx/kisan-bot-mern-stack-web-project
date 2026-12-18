@@ -9,8 +9,8 @@ export const slides = [
   { id: 'rates', label: 'Mandi Rates', badge: 'Punjab Mandi · 40 kg',
     title: 'Daily Punjab Mandi Rates.', action: 'View Crop Rates',
     subtitle: 'Compare wheat, basmati rice and cotton prices before you sell.' },
-  { id: 'chat', label: 'Voice Crop Doctor', badge: 'KisanBot AI · Crop Care',
-    title: 'Ask by Voice or Leaf Photo.', action: 'Open KisanBot',
+  { id: 'chat', label: 'Voice Crop Doctor', badge: 'AgriSol AI · Crop Care',
+    title: 'Ask by Voice or Leaf Photo.', action: 'Open AgriSol Chat',
     subtitle: 'Record a 15-second voice note or share a leaf photo for crop advice.' },
 ]
 const interval = 6000
@@ -55,7 +55,7 @@ export default function Hero({ onSelect, initialSlide = 0 }) {
         </div>
         <div className="hero-actions">
           <button className="btn hero-primary" onClick={() => onSelect(slide.id)}>{t(slide.action)}</button>
-          {index !== 2 && <button className="btn glass" onClick={() => onSelect('chat')}><Mic size={19} />{t("Talk to KisanBot")}</button>}
+          {index !== 2 && <button className="btn glass" onClick={() => onSelect('chat')}><Mic size={19} />{t("Talk to AgriSol")}</button>}
         </div>
       </div>
       <div className="picker" role="group" aria-label={t("Choose highlight")}>

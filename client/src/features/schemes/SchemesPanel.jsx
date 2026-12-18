@@ -26,7 +26,7 @@ export function SchemeCard({ scheme, onAsk }) {
       </ul>
       <div className="scheme-actions">
         <ListenButton text={[t(simpleTitle), t(scope), t('Benefits for Farmers'), ...farmerBenefits.map(item => t(item))].join('. ')} />
-        <button className="btn primary" onClick={() => onAsk(askPrompt(simpleTitle, t), simpleTitle)}>{t("Ask KisanBot")}</button>
+        <button className="btn primary" onClick={() => onAsk(askPrompt(simpleTitle, t), simpleTitle)}>{t("Ask AgriSol")}</button>
         <a className="round" href={sourceUrl} target="_blank" rel="noopener noreferrer"
           aria-label={t("Official Link")} title={t("Official Link")}><ExternalLink size={20} /></a>
       </div>

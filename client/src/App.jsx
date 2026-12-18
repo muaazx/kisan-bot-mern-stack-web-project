@@ -15,7 +15,7 @@ export const sections = [
   { id: 'home', title: 'Home', icon: House },
   { id: 'weather', title: 'Weather', icon: CloudSun },
   { id: 'rates', title: 'Crop Rates', icon: ChartNoAxesCombined },
-  { id: 'chat', title: 'KisanBot', icon: MessagesSquare },
+  { id: 'chat', title: 'AI Assistant', icon: MessagesSquare },
   { id: 'schemes', title: 'Govt Schemes', icon: Landmark },
 ]
 
@@ -132,7 +132,6 @@ function Shell({ signOut }) {
       role={open ? 'dialog' : undefined} aria-modal={open || undefined} aria-label={t('Farm tools')}>
       <div className="identity">
         <Brand action={() => select('home')} />
-        <span>{t('KisanBot')}</span>
         {mobile && <button className="round menu-close" ref={close} aria-label={t('Close menu')}
           onClick={() => setOpen(false)}><X /></button>}
       </div>
@@ -147,7 +146,7 @@ function Shell({ signOut }) {
       <div className="utilities">
         <SystemStatus />
         <LanguageSwitch />
-        <button className="btn ask" onClick={() => select('chat')}><Sparkles size={18} />{t('Ask KisanBot')}</button>
+        <button className="btn ask" onClick={() => select('chat')}><Sparkles size={18} />{t('Ask AgriSol')}</button>
         <button className="btn sign-out" onClick={signOut}><LogOut size={18} />{t('Sign Out')}</button>
       </div>
     </aside>
@@ -167,7 +166,7 @@ function Shell({ signOut }) {
         <div className="wrap">
           <nav aria-label={t("Quick links")}>{sections.slice(1).map(({ id, title }) =>
             <button key={id} onClick={() => select(id)}>{t(title)}</button>)}</nav>
-          <small>© {new Date().getFullYear()} {t("AgriSol")} · {t("KisanBot")}</small>
+          <small>© {new Date().getFullYear()} {t("AgriSol")}</small>
         </div>
       </footer>}
       <ThemeToggle />

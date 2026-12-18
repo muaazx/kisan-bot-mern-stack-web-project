@@ -1,4 +1,4 @@
-# AgriSol MVP · KisanBot
+# AgriSol MVP
 
 A mobile-first agricultural assistant for checking local conditions, comparing seed and crop prices, and asking short farming questions in English, Urdu or Roman Urdu.
 
@@ -11,8 +11,8 @@ A mobile-first agricultural assistant for checking local conditions, comparing s
 | Home | Switch between weather, mandi rates and crop care. See three commodity averages and two live Punjab scheme summaries. |
 | Weather | Check local conditions and alerts with the existing 45-minute cache. |
 | Rates | Compare Punjab prices per maund and per 100 kg, search English or Urdu labels, and check source dates before comparing markets. |
-| Govt Schemes | Search Punjab programmes, listen to short benefits and prepare a Roman Urdu question for KisanBot. |
-| KisanBot | Send text, a voice note up to 15 seconds, or a compressed crop photo. Listen to the reply or clear chat history. |
+| Govt Schemes | Search Punjab programmes, listen to short benefits and prepare a question for AgriSol. |
+| AI Assistant | Ask AgriSol by text, a voice note up to 15 seconds, or a compressed crop photo. Listen to the reply or clear chat history. |
 
 One owner signs in to access all five tools. There is no registration. NDVI scores, satellite imagery, vegetation charts, polygon drawing and complex dashboards remain excluded. AI advice is labelled separately from official information.
 

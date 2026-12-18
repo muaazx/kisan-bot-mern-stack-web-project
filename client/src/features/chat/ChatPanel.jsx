@@ -208,7 +208,7 @@ export default function ChatPanel({ active = true, prefill, weather }) {
   async function submit(clear = false) {
     if (busy || recording !== null || !sessionId || (!clear && !media && !text.trim())) return
     setError('')
-    setBusy(clear ? 'Clearing chat…' : 'KisanBot is typing…')
+    setBusy(clear ? 'Clearing chat…' : 'AgriSol is typing…')
     const currentDraft = version.current
     try {
       if (clear) {
@@ -225,7 +225,7 @@ export default function ChatPanel({ active = true, prefill, weather }) {
         setMedia(null)
       }
     } catch (err) {
-      setError({ message: err.status ? err.message : 'Could not reach KisanBot. Check your connection.', cooldown: err.cooldown })
+      setError({ message: err.status ? err.message : 'Could not reach AgriSol. Check your connection.', cooldown: err.cooldown })
     } finally { setBusy('') }
   }
 
@@ -265,7 +265,7 @@ export default function ChatPanel({ active = true, prefill, weather }) {
         {messages.map(message => message.mediaMeta?.durationSec
           ? <VoiceBubble key={message.sequence} seconds={message.mediaMeta.durationSec} media={active ? message.media : null} />
           : <div key={message.sequence} className={'bubble ' + message.role}>
-            <span className="sr-only">{t(message.role === 'user' ? 'You' : 'KisanBot')}</span>
+            <span className="sr-only">{t(message.role === 'user' ? 'You' : 'AgriSol')}</span>
             {message.media && active && <Attachment media={message.media} />}
             <p dir="auto">{message.inputType === 'image' && !message.mediaMeta?.caption && message.role === 'user' ? t(message.text) : message.text}</p>
             {message.role === 'assistant' && <ListenButton text={message.text} active={active} />}
@@ -300,7 +300,7 @@ export default function ChatPanel({ active = true, prefill, weather }) {
             </>}
             {media?.type === 'voice' ? <span className="voice-preview">{t('Voice note')} · <bdi dir="ltr">{clock(Math.ceil(media.durationSec))}</bdi></span> :
               <textarea ref={draft} dir="auto" rows={1} maxLength={1000} value={text} disabled={!!busy}
-                placeholder={t(media ? 'Add a question about your photo' : 'Message KisanBot…')}
+                placeholder={t(media ? 'Add a question about your photo' : 'Message AgriSol…')}
                 aria-label={t(media ? 'Photo caption' : 'Your question')} onChange={e => setText(e.target.value)}
                 onKeyDown={e => {
                   if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit() }

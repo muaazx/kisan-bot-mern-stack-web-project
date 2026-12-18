@@ -222,7 +222,7 @@ Errors use this envelope except for failed scraper refreshes that return a saved
 {
   "error":{
     "code":"ALL_GEMINI_KEYS_EXHAUSTED",
-    "message":"KisanBot has reached its usage limit. Please try again in 60 seconds.",
+    "message":"AgriSol is temporarily at capacity. Please try again shortly.",
     "requestId":"req-70eb28",
     "retryAfterSeconds":60,
     "details":null

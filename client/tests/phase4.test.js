@@ -26,7 +26,7 @@ test('scheme cards show only farmer copy, voice and the localized handoff', asyn
   t.after(() => { delete globalThis.window })
   const html = render()
   for (const value of [scheme.simpleTitle, scheme.scope, ...scheme.farmerBenefits, scheme.timeline,
-    'Benefits for Farmers', 'Listen', 'Ask KisanBot', 'Official Link', scheme.sourceUrl]) assert.ok(html.includes(value))
+    'Benefits for Farmers', 'Listen', 'Ask AgriSol', 'Official Link', scheme.sourceUrl]) assert.ok(html.includes(value))
   assert.equal(html.match(/<li>/g).length, 2)
   assert.doesNotMatch(html, /127|123456|98765|2026-27|bureaucratic|Procurement|Allocation|Total Cost|Sr No/)
   const { translate } = await vite.ssrLoadModule('/src/i18n/translations.js')

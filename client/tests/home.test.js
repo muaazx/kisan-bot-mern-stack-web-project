@@ -225,7 +225,10 @@ test('EN and Urdu switch all five tabs, keep translated prices legible and prese
   assert.equal(get('.language-switch [lang=ur]').getAttribute('aria-pressed'), 'true')
   assert.match(get('.hero h2').textContent, /بہتر کاشت/)
   assert.match(get('.highlights').textContent, /گندم/)
-  assert.match(get('.site-footer').textContent, /کسان بوٹ/)
+  assert.match(get('.site-footer small').textContent, /^© \d{4} ایگری سول$/)
+  assert.equal(get('.identity').textContent, 'ایگری سول')
+  assert.equal(get('#chat').textContent, 'اے آئی معاون')
+  assert.equal(get('.utilities .ask').textContent, 'ایگری سول سے پوچھیں')
   await click('#weather')
   assert.equal(get('.location-form input').placeholder, 'شہر یا گاؤں تلاش کریں')
   await click('#rates')
@@ -236,14 +239,16 @@ test('EN and Urdu switch all five tabs, keep translated prices legible and prese
   assert.equal(get('.scheme-card h2').textContent, 'زرعی مشینری پر سبسڈی')
   await click('.scheme-actions .primary')
   assert.match(get('textarea').value, /کون درخواست/)
-  assert.equal(get('.chat-panel h1').textContent, 'کسان بوٹ رہنما')
+  assert.equal(get('.chat-panel h1').textContent, 'ایگری سول رہنما')
+  assert.equal(get('textarea').placeholder, 'ایگری سول سے پوچھیں…')
   const session = window.localStorage.getItem('agrisol.chat.session')
   await click('.language-switch [lang=en]')
   assert.equal(html.dir, 'ltr')
   assert.equal(html.lang, 'en')
   assert.equal(window.localStorage.getItem('agrisol_lang'), 'en')
   assert.equal(window.localStorage.getItem('agrisol.chat.session'), session)
-  assert.equal(get('.chat-panel h1').textContent, 'KisanBot Assistant')
+  assert.equal(get('.chat-panel h1').textContent, 'AgriSol Assistant')
+  assert.equal(get('textarea').placeholder, 'Message AgriSol…')
   assert.equal(get('textarea').value, 'Who can apply for Farm machinery subsidy and how?')
   await act(async () => {
     const draft = get('textarea')
@@ -506,9 +511,12 @@ test('desktop sidebar keeps five visible choices, one current page and one headi
   const { window, click, get } = await mount(t, true)
   const titles = {
     home: 'Dashboard Overview', weather: 'Weather & AI Alerts', rates: 'Punjab Mandi Rates',
-    chat: 'KisanBot Assistant', schemes: 'Punjab Farmer Schemes',
+    chat: 'AgriSol Assistant', schemes: 'Punjab Farmer Schemes',
   }
   assert.equal(get('.mobile-bar'), null)
+  assert.equal(get('.identity').textContent, 'AgriSol')
+  assert.equal(get('#chat').textContent, 'AI Assistant')
+  assert.match(get('.site-footer small').textContent, /^© \d{4} AgriSol$/)
   assert.ok(get('.sidebar .status'))
   assert.equal(get('.sidebar').hasAttribute('inert'), false)
   for (const [id, title] of Object.entries(titles)) {
@@ -571,7 +579,8 @@ test('mobile drawer locks the workspace, traps focus, closes four ways and handl
   }
   assert.equal(document.documentElement.dir, 'rtl')
   assert.equal(get('[aria-current=page]').id, 'chat')
-  assert.equal(get('.mobile-bar > span').textContent, 'کسان بوٹ')
+  assert.equal(get('.mobile-bar .brand').textContent, 'ایگری سول')
+  assert.equal(get('.mobile-bar > span').textContent, 'اے آئی معاون')
   assert.equal(get('.composer textarea').maxLength, 1000)
   assert.ok(get('.composer .send'))
   assert.match(get('.composer .mic').getAttribute('aria-label'), /15|۱۵/)

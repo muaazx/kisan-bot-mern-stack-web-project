@@ -12,7 +12,7 @@ Run these PowerShell checks from the repository root. The default suites use Nod
 - [x] Implement the standalone MongoDB helper, readiness probe, connection retries and graceful shutdown.
 - [x] Verify HTTP 200 and a live MongoDB ping using Atlas with the `agrisol` database.
 - [x] Implement request IDs, redacted logs, CORS, signed anonymous cookies, rate headers, body limits and the common [error format](API_CONTRACT.md#errors).
-- [x] Render keyboard-accessible Weather & Alerts, Seed Rates and KisanBot tabs with empty states and a live status indicator.
+- [x] Render keyboard-accessible Weather & Alerts, Seed Rates and AI Assistant tabs with empty states and a live status indicator.
 - [ ] Confirm the rendered layout in a 360 px browser viewport.
 - [x] Add health, origin, configuration and shell tests. Establish `dev`, `test`, `test:foundation` and client `build` commands.
 
@@ -61,7 +61,7 @@ npm --prefix server run test:rates
 npm --prefix client run test:rates
 ```
 
-## Phase 4 — KisanBot and Punjab schemes
+## Phase 4 — AgriSol Assistant and Punjab schemes
 
 - [x] Store full transcripts and send at most six previous messages. Validate text, 15-second voice notes and compressed photos.
 - [x] Share Gemini failover and cooldown between weather and chat. Exercise exhaustion with simulated slots.

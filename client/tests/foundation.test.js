@@ -14,7 +14,7 @@ test('initial markup exposes only the session check', async () => {
     const { default: App } = await vite.ssrLoadModule('/src/App.jsx')
     const html = renderToStaticMarkup(createElement(App))
     assert.match(html, /Checking session/)
-    assert.doesNotMatch(html, /sidebar|role="tab"|hero|Checking status|footer|input|KisanBot/)
+    assert.doesNotMatch(html, /sidebar|role="tab"|hero|Checking status|footer|input|AgriSol|AI Assistant/)
   } finally {
     await vite.close()
   }

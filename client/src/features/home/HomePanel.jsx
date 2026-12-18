@@ -12,7 +12,7 @@ const categoryIcons = { 'Machinery & Subsidy': Tractor, 'Irrigation & Water': Su
 const tools = [
   ['weather', CloudSun, 'Weather & Alerts', 'Live heat, wind and spray warnings.'],
   ['rates', TrendingUp, 'Daily Crop Rates', 'Compare prices across Punjab mandis.'],
-  ['chat', Mic, 'KisanBot AI', 'Ask by text, voice or leaf photo.'],
+  ['chat', Mic, 'AgriSol AI', 'Ask by text, voice or leaf photo.'],
   ['schemes', Landmark, 'Govt Schemes', 'Simple guide to Punjab farmer support.'],
 ]
 

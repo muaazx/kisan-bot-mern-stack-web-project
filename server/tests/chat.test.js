@@ -157,12 +157,15 @@ test('language reaches text, voice and image instructions alongside weather with
   const options = post('Wheat')
   options.body = JSON.stringify({ sessionId, message: 'گندم', lang: 'en' })
   const text = await fetch(base + '/text', options)
-  assert.match((await text.json()).systemInstruction, /plain English/)
+  const { systemInstruction } = await text.json()
+  assert.match(systemInstruction, /plain English/)
+  assert.match(systemInstruction, /You are AgriSol,/)
   for (const [field, file, mime] of [['audio', wave(15), 'audio/wav'], ['image', tinyImage, 'image/png']]) {
     const res = await upload(base, field, file, mime, 15, 'ur')
     assert.equal(res.status, 201)
     const config = await res.json()
     assert.match(config.systemInstruction, /Pakistani Urdu/)
+    assert.match(config.systemInstruction, /ایگری سول in Urdu script/)
     assert.equal(config.maxOutputTokens, 400)
     assert.equal(received.at(-1).weatherContext, 'Multan, 28°C')
   }
